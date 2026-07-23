@@ -144,24 +144,32 @@ export class PlatformTextInputService implements PlatformTextInputPort {
       throw new Error('Invalid replacement length')
     }
     if (process.platform === 'darwin') {
-      await execFileAsync(
-        '/usr/bin/osascript',
-        [
-          '-e',
-          'on run argv\nset deletionCount to (item 1 of argv) as integer\nset replacementText to item 2 of argv\ntell application "System Events"\nrepeat deletionCount times\nkey code 51\nend repeat\nkeystroke replacementText\nend tell\nend run',
-          '--',
-          String(characterCount),
-          replacement
-        ],
-        { timeout: 5_000 }
-      )
-      return
+      throw new Error('macOS keyboard correction requires a safe clipboard transaction')
     }
     if (process.platform === 'win32') {
       await runWindowsTextReplacement(characterCount, replacement)
       return
     }
     throw new Error('Keyboard layout correction is unsupported on this platform')
+  }
+
+  async selectRecentText(characterCount: number): Promise<void> {
+    if (!Number.isInteger(characterCount) || characterCount < 1 || characterCount > 128) {
+      throw new Error('Invalid selection length')
+    }
+    if (process.platform !== 'darwin') {
+      throw new Error('Recent text selection is unsupported on this platform')
+    }
+    await execFileAsync(
+      '/usr/bin/osascript',
+      [
+        '-e',
+        'on run argv\nset selectionCount to (item 1 of argv) as integer\ntell application "System Events"\nrepeat selectionCount times\nkey code 123 using shift down\nend repeat\nend tell\nend run',
+        '--',
+        String(characterCount)
+      ],
+      { timeout: 5_000 }
+    )
   }
 }
 

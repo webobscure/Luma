@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EventType, type UiohookKeyboardEvent } from 'uiohook-napi'
 import {
   findLayoutCorrection,
   wordForLayout,
   type PhysicalKeyStroke
 } from '../src/modules/keyboard-layout/layout-correction'
+import { KeyboardLayoutCorrectionService } from '../src/main/services/keyboard-layout-correction'
 
 const keycodes: Readonly<Record<string, number>> = {
   q: 16, w: 17, e: 18, r: 19, t: 20, y: 21, u: 22, i: 23, o: 24, p: 25,
@@ -34,6 +36,39 @@ describe('keyboard layout correction', () => {
     expect(findLayoutCorrection(physicalWord('hello'), 'en')).toBeNull()
     expect(findLayoutCorrection(physicalWord('qzxv'), 'en')).toBeNull()
   })
+
+  it('rewrites the complete phrase ghbdtn rfr ltkf after the idle timeout', async () => {
+    vi.useFakeTimers()
+    const replacements: Array<{ count: number; text: string }> = []
+    const service = new KeyboardLayoutCorrectionService(
+      {
+        getActiveKeyboardLayout: async () => 'en',
+        replaceRecentText: async (count, text) => {
+          replacements.push({ count, text })
+        }
+      },
+      {
+        getActiveApplication: async () => ({
+          platform: 'darwin',
+          processId: 200,
+          isSecureField: false,
+          capturedAt: new Date().toISOString()
+        })
+      },
+      100
+    )
+
+    for (const character of 'ghbdtn rfr ltkf') {
+      service.observe(eventFor(character))
+    }
+    await vi.advanceTimersByTimeAsync(550)
+
+    expect(replacements).toEqual([{ count: 15, text: 'привет как дела' }])
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 function physicalWord(value: string, capitalize = false): PhysicalKeyStroke[] {
@@ -42,4 +77,18 @@ function physicalWord(value: string, capitalize = false): PhysicalKeyStroke[] {
     if (!keycode) throw new Error(`Missing test keycode for ${character}`)
     return { keycode, shiftKey: capitalize && index === 0 }
   })
+}
+
+function eventFor(character: string): UiohookKeyboardEvent {
+  const keycode = character === ' ' ? 57 : keycodes[character]
+  if (!keycode) throw new Error(`Missing test keycode for ${character}`)
+  return {
+    type: EventType.EVENT_KEY_PRESSED,
+    time: Date.now(),
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    keycode
+  }
 }

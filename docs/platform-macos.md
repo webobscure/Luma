@@ -13,15 +13,19 @@ Required permissions:
   some system configurations.
 
 The input helper accepts fixed commands plus bounded counts and base64 UTF-8
-data. Its layout and keyboard-context commands support local keyboard correction
-without the clipboard and do not require the helper to receive a second
-Accessibility grant. Protected keyboard input is detected with macOS Secure
-Event Input; replacement is performed through the parent application's allowed
-System Events channel. The helper never invokes a shell. Its full accessibility
-context command also detects `AXSecureTextField` and reports only application identity,
-PID, focused-window title and the secure-field boolean; it does not read field
-contents. Window titles are used for in-memory integration matching and are not
-included in diagnostics or logs.
+data. Keyboard layout detection does not require the helper to receive a second
+Accessibility grant. The parent Electron process inspects the focused element
+through its granted System Events channel and explicitly skips
+`AXSecureTextField`; a signed helper context probe is retained as a fallback.
+The probe reports only application identity, PID, focused-window title and the
+secure-field boolean; it does not read field contents. Window titles are used
+for in-memory integration matching and are not included in diagnostics or logs.
+
+Windows can replace a wrongly laid-out word with direct Unicode input. On macOS,
+reliable Unicode replacement across the active layout uses the shared serialized
+clipboard transaction: the recent fragment remains selected until paste,
+clipboard ownership is checked, every prior format is restored after the target
+settles, and a newer user/Punto mutation is never overwritten.
 
 Build both helpers with `npm run build:macos-asr`. The build script accepts
 `CURE_VOICER_MACOS_SDK=/path/to/MacOSX.sdk` and retries versioned Command Line

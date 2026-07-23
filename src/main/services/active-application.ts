@@ -23,20 +23,29 @@ export class SystemActiveApplicationProvider implements ActiveApplicationProvide
 }
 
 async function getMacActiveApplication(): Promise<ActiveApplicationContext> {
+  const systemEventsContext = await getMacSystemEventsContext().catch(() => null)
+  if (systemEventsContext) return systemEventsContext
+
   const nativeContext = await getMacNativeContext()
   if (nativeContext) {
-    const parsed = macContextSchema.parse(JSON.parse(nativeContext.stdout.toString()))
-    return {
-      platform: 'darwin',
-      applicationName: parsed.applicationName ?? undefined,
-      applicationId: parsed.applicationId ?? undefined,
-      processId: parsed.processId ?? undefined,
-      windowTitle: parsed.windowTitle ?? undefined,
-      isSecureField: parsed.isSecureField,
-      capturedAt: new Date().toISOString()
-    }
+    try {
+      const parsed = macContextSchema.parse(JSON.parse(nativeContext.stdout.toString()))
+      return {
+        platform: 'darwin',
+        applicationName: parsed.applicationName ?? undefined,
+        applicationId: parsed.applicationId ?? undefined,
+        processId: parsed.processId ?? undefined,
+        windowTitle: parsed.windowTitle ?? undefined,
+        isSecureField: parsed.isSecureField,
+        capturedAt: new Date().toISOString()
+      }
+    } catch {}
   }
 
+  throw new Error('The active macOS application context is unavailable')
+}
+
+async function getMacSystemEventsContext(): Promise<ActiveApplicationContext> {
   const script = [
     'tell application "System Events"',
     'set frontProcess to first application process whose frontmost is true',
@@ -49,17 +58,24 @@ async function getMacActiveApplication(): Promise<ActiveApplicationContext> {
     'end try',
     'try',
     'set focusedElement to value of attribute "AXFocusedUIElement" of frontProcess',
+    'set focusedElementKnown to "true"',
+    'try',
     'set focusedSubrole to value of attribute "AXSubrole" of focusedElement',
     'on error',
+    'set focusedSubrole to ""',
+    'end try',
+    'on error',
+    'set focusedElementKnown to "false"',
     'set focusedSubrole to "UNKNOWN"',
     'end try',
-    'return processName & "|||" & processId & "|||" & bundleId & "|||" & focusedSubrole',
+    'return processName & "|||" & processId & "|||" & bundleId & "|||" & focusedElementKnown & "|||" & focusedSubrole',
     'end tell'
   ].join('\n')
   const { stdout } = await execFileAsync('/usr/bin/osascript', ['-e', script], {
     timeout: 3_000
   })
-  const [applicationName, processId, applicationId, focusedSubrole] = stdout.trim().split('|||')
+  const [applicationName, processId, applicationId, focusedElementKnown, focusedSubrole] =
+    stdout.trim().split('|||')
   return {
     platform: 'darwin',
     applicationName,
@@ -68,19 +84,16 @@ async function getMacActiveApplication(): Promise<ActiveApplicationContext> {
     isSecureField:
       focusedSubrole === 'AXSecureTextField'
         ? true
-        : focusedSubrole === 'UNKNOWN' || !focusedSubrole
-          ? undefined
-          : false,
+        : focusedElementKnown === 'true'
+          ? false
+          : undefined,
     capturedAt: new Date().toISOString()
   }
 }
 
 async function getMacNativeContext(): Promise<Awaited<ReturnType<typeof execFileAsync>> | null> {
   const binary = resolveMacInputBinary()
-  const accessibilityContext = await execFileAsync(binary, ['context'], { timeout: 3_000 })
-    .catch(() => null)
-  if (accessibilityContext) return accessibilityContext
-  return execFileAsync(binary, ['keyboard-context'], { timeout: 3_000 }).catch(() => null)
+  return execFileAsync(binary, ['context'], { timeout: 3_000 }).catch(() => null)
 }
 
 async function getWindowsActiveApplication(): Promise<ActiveApplicationContext> {

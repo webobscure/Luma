@@ -67,6 +67,7 @@ import { SignedUpdateService } from './services/signed-update-service'
 import { isCurrentApplicationSigned } from './security/application-signature'
 import { ConsoleDiagnosticSink, StructuredLogger } from '../modules/diagnostics/structured-logger'
 import { KeyboardLayoutCorrectionService } from './services/keyboard-layout-correction'
+import { SafeKeyboardCorrectionInput } from './services/safe-keyboard-correction-input'
 import {
   isProductMode,
   productModeHasDictation,
@@ -115,10 +116,11 @@ const {
   voiceCommands,
   recording: recordingService,
   smartCorrection: smartCorrectionService,
-  input: platformTextInput
+  input: platformTextInput,
+  clipboardTransactions
 } = applicationServices
 const keyboardLayoutCorrection = new KeyboardLayoutCorrectionService(
-  platformTextInput,
+  new SafeKeyboardCorrectionInput(platformTextInput, clipboardTransactions),
   activeApplications,
   process.pid,
   (error) => {

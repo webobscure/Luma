@@ -45,6 +45,7 @@ export interface ApplicationServices {
   integrations: IntegrationRegistry
   recording: RecordingService
   input: PlatformTextInputService
+  clipboardTransactions: ClipboardTransactionManager
 }
 
 export function createApplicationServices(mainDirectory: string): ApplicationServices {
@@ -141,6 +142,7 @@ export function createApplicationServices(mainDirectory: string): ApplicationSer
       voiceCommands,
       (commandId) => commandUi.confirm(commandId)
     ),
-    input
+    input,
+    clipboardTransactions: transactions
   }
 }

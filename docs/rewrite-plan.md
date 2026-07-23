@@ -330,8 +330,9 @@ the default path rather than attempting to tune timing around it.
 
 Decision: expose dictation-only, combined, and keyboard-only modes in onboarding
 and General settings. Existing profiles migrate to dictation-only. Keyboard
-correction is opt-in, local, high-confidence only, and uses native
-input rather than the clipboard.
+correction is opt-in, local and high-confidence only. Windows uses native
+Unicode input; macOS uses the existing safe clipboard transaction because
+layout-independent Unicode event injection is not reliable in every target.
 
 Reason: global keyboard observation must never be enabled by a migration or an
 unrelated dictation setting. A single capability policy now controls microphone
@@ -341,10 +342,14 @@ platforms.
 ### 2026-07-23 — macOS keyboard-correction reliability
 
 The macOS layout and protected-input probes no longer depend on a second
-Accessibility grant for the bundled helper. Correction now buffers a short
-completed fragment and also flushes the last word after an idle pause, avoiding
-the race where fast typing cancelled every preceding word. The reported
-`ghbdtn rfr ltkf` case is covered without requiring a trailing separator.
+Accessibility grant for the bundled helper. Focused-field inspection first uses
+the already authorized parent Electron process and rejects unknown or secure
+contexts. Correction buffers a short completed fragment and also flushes the
+last word after an idle pause, avoiding the race where fast typing cancelled
+every preceding word. Replacement selects before pasting, is serialized with
+all other clipboard operations and conditionally restores the previous formats.
+The reported `ghbdtn rfr ltkf` case is covered with and without a trailing
+separator.
 
 ### 2026-07-23 — missing-microphone handling
 
