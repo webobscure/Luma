@@ -17,17 +17,32 @@ export function GeneralSettingsPage({
   const { preferences } = snapshot
   const update = (patch: Partial<AppPreferences>): void => { void controller.updatePreferences(patch) }
   const stateCopy = recordingCopy(snapshot.recordingState, preferences, snapshot.platform, locale)
-  const detail = snapshot.recordingDetail || stateCopy.detail
-  const disabled = snapshot.recordingState === 'starting' || snapshot.recordingState === 'transcribing'
   const holdLabel = formatHoldKey(preferences.holdKey, snapshot.platform, locale)
   const dictationEnabled = productModeHasDictation(preferences.productMode)
+  const selectedMicrophone = snapshot.microphones.find(
+    (microphone) => microphone.id === preferences.microphoneId
+  )
+  const microphoneAvailable = selectedMicrophone?.available === true
+  const visibleStateCopy = dictationEnabled && !microphoneAvailable && snapshot.recordingState === 'idle'
+    ? {
+        label: locale === 'ru' ? 'Микрофон не найден' : 'Microphone not found',
+        detail: locale === 'ru'
+          ? 'Подключите USB/Bluetooth-микрофон или гарнитуру'
+          : 'Connect a USB/Bluetooth microphone or headset'
+      }
+    : stateCopy
+  const detail = snapshot.recordingDetail || visibleStateCopy.detail
+  const disabled =
+    !microphoneAvailable ||
+    snapshot.recordingState === 'starting' ||
+    snapshot.recordingState === 'transcribing'
 
   return (
     <div className="general-settings-feature">
       <article className="status-card">
         <div className="mini-orb" aria-hidden="true"><img className="mini-brand-logo" src={logoUrl} alt="" draggable={false} /></div>
         <div className="status-copy">
-          <strong>{stateCopy.label}</strong><p>{detail}</p>
+          <strong>{visibleStateCopy.label}</strong><p>{detail}</p>
           <div className="level-meter" aria-hidden="true">
             {Array.from({ length: 15 }, (_, index) => <span key={index} style={meterStyle(index, snapshot.audioLevel)} />)}
           </div>
@@ -74,7 +89,7 @@ export function GeneralSettingsPage({
         </SettingRow>
         <SettingRow symbol="♫" color="cyan" title={t('general.microphone')} detail={t('general.microphoneDetail')}>
           <select className="compact-select device-select" aria-label={t('general.microphone')} value={preferences.microphoneId} onChange={(event) => update({ microphoneId: event.target.value })}>
-            {snapshot.microphones.map((device) => <option key={device.id} value={device.id}>{device.id === '' ? t('general.systemMicrophone') : device.label}</option>)}
+            {snapshot.microphones.map((device) => <option key={device.id} value={device.id} disabled={!device.available}>{device.id === '' ? t('general.systemMicrophone') : device.label}</option>)}
           </select>
         </SettingRow>
         <SettingRow symbol="→" color="purple" title={t('general.autoPaste')} detail={t('general.autoPasteDetail')}><Toggle checked={preferences.autoPaste} onChange={(value) => update({ autoPaste: value })} /></SettingRow>

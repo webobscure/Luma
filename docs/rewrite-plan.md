@@ -345,3 +345,10 @@ Accessibility grant for the bundled helper. Correction now buffers a short
 completed fragment and also flushes the last word after an idle pause, avoiding
 the race where fast typing cancelled every preceding word. The reported
 `ghbdtn rfr ltkf` case is covered without requiring a trailing separator.
+
+### 2026-07-23 — missing-microphone handling
+
+Dictation now distinguishes a missing, disconnected, denied or busy microphone
+from a generic recording failure. The settings screen disables recording when
+macOS/Windows exposes no usable input and refreshes automatically after an audio
+device is connected.

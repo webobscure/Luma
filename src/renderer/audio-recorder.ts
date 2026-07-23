@@ -57,7 +57,7 @@ export class AudioRecorder implements AudioCapturePort {
         this.assertGeneration(generation)
       } catch (error) {
         microphoneRequestTimedOut = true
-        throw error
+        throw normalizeMicrophoneError(error, Boolean(deviceId))
       }
 
       this.context = new AudioContext({ latencyHint: 'interactive' })
@@ -164,6 +164,24 @@ export class AudioRecorder implements AudioCapturePort {
     this.recordingError = null
     this.onLevel(0)
   }
+}
+
+export function normalizeMicrophoneError(error: unknown, requestedSpecificDevice: boolean): Error {
+  const name = error instanceof DOMException ? error.name : ''
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+    return new Error(
+      requestedSpecificDevice
+        ? 'Выбранный микрофон больше недоступен. Подключите его или выберите системный микрофон.'
+        : 'Микрофон не найден. Подключите USB/Bluetooth-микрофон или гарнитуру.'
+    )
+  }
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return new Error('Нет доступа к микрофону. Разрешите его для Cure Voicer в системных настройках.')
+  }
+  if (name === 'NotReadableError' || name === 'AbortError') {
+    return new Error('Не удалось открыть микрофон. Проверьте, не занят ли он другим приложением.')
+  }
+  return error instanceof Error ? error : new Error(String(error))
 }
 
 async function withTimeout<T>(

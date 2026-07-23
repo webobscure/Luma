@@ -98,9 +98,9 @@ const silenceDetector = new SilenceDetector(() => {
   if (state === 'recording') void finishRecording()
 })
 
-async function setState(nextState: RecordingState): Promise<void> {
+async function setState(nextState: RecordingState, recordingDetail = ''): Promise<void> {
   state = nextState
-  coreSettingsController.update({ recordingState: nextState, recordingDetail: '' })
+  coreSettingsController.update({ recordingState: nextState, recordingDetail })
   document.body.dataset.state = nextState
   onboardingController.update({ recordingState: nextState })
   if (api) await api.setRecordingState(nextState)
@@ -245,8 +245,9 @@ async function cancelRecording(): Promise<void> {
 function showError(error: unknown): void {
   stopRecordingTimer()
   console.error(error)
-  resultText.textContent = formatRecordingError(error)
-  void setState('error')
+  const message = formatRecordingError(error)
+  resultText.textContent = message
+  void setState('error', message)
   window.setTimeout(() => {
     if (state === 'error') void setState('idle')
   }, 1_600)
@@ -486,7 +487,7 @@ async function populateMicrophones(): Promise<void> {
     )
     coreSettingsController.update({
       microphones: [
-        { id: '', label: 'System', available: true },
+        { id: '', label: 'System', available: devices.length > 0 },
         ...devices.map((device, index) => ({
           id: device.deviceId,
           label: device.label || `Microphone ${index + 1}`,
@@ -683,11 +684,13 @@ onboardingController.configure({
   finish: finishOnboarding
 })
 window.addEventListener('focus', () => {
+  void populateMicrophones()
   if (onboardingController.getSnapshot().visible && microphonePermissionDenied) {
     microphonePermissionDenied = false
     renderOnboardingPermissions()
   }
 })
+navigator.mediaDevices?.addEventListener?.('devicechange', () => void populateMicrophones())
 window.addEventListener(
   'keydown',
   (event) => {
