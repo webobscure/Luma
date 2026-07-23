@@ -43,6 +43,29 @@ describe('KeyboardLayoutCorrectionService', () => {
     )
   })
 
+  it('keeps the first letter when typing continues after the idle timeout', async () => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+
+    service.observe(event(34))
+    await vi.advanceTimersByTimeAsync(500)
+    expect(replaceRecentText).not.toHaveBeenCalled()
+
+    for (const keycode of [35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
+    await vi.advanceTimersByTimeAsync(180)
+
+    expect(replaceRecentText).toHaveBeenCalledWith(
+      7,
+      'привет ',
+      expect.objectContaining({ targetLayout: 'ru' })
+    )
+  })
+
   it('fails closed for protected or unknown text fields', async () => {
     vi.useFakeTimers()
     const replaceRecentText = vi.fn(async () => undefined)

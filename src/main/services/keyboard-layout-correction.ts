@@ -193,7 +193,10 @@ export class KeyboardLayoutCorrectionService {
       0
     )
     if (!allWordsNeedCorrection || characterCount < 1 || generation !== this.generation) {
-      if (generation === this.generation) this.reset()
+      if (generation === this.generation) {
+        const unfinishedWordCanContinue = this.words.length === 0 && this.strokes.length > 0
+        if (!unfinishedWordCanContinue) this.reset()
+      }
       return
     }
     this.replacing = true
