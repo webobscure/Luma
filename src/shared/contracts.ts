@@ -113,7 +113,10 @@ export type RecordingCommand = 'toggle' | 'start' | 'stop'
 
 export type PermissionSettingsKind = 'microphone' | 'accessibility'
 
+export type ProductMode = 'dictation' | 'dictation-keyboard' | 'keyboard'
+
 export interface AppPreferences {
+  productMode: ProductMode
   launchAtLogin: boolean
   activationMode: RecordingActivationMode
   accelerator: string

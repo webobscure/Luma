@@ -1,0 +1,90 @@
+export type SupportedKeyboardLayout = 'en' | 'ru'
+
+export interface PhysicalKeyStroke {
+  keycode: number
+  shiftKey: boolean
+}
+
+export interface LayoutCorrection {
+  original: string
+  replacement: string
+}
+
+const physicalLetters: Readonly<Record<number, readonly [string, string]>> = {
+  16: ['q', 'й'], 17: ['w', 'ц'], 18: ['e', 'у'], 19: ['r', 'к'], 20: ['t', 'е'],
+  21: ['y', 'н'], 22: ['u', 'г'], 23: ['i', 'ш'], 24: ['o', 'щ'], 25: ['p', 'з'],
+  30: ['a', 'ф'], 31: ['s', 'ы'], 32: ['d', 'в'], 33: ['f', 'а'], 34: ['g', 'п'],
+  35: ['h', 'р'], 36: ['j', 'о'], 37: ['k', 'л'], 38: ['l', 'д'], 44: ['z', 'я'],
+  45: ['x', 'ч'], 46: ['c', 'с'], 47: ['v', 'м'], 48: ['b', 'и'], 49: ['n', 'т'],
+  50: ['m', 'ь']
+}
+
+const englishWords = new Set([
+  'a', 'about', 'add', 'after', 'all', 'also', 'and', 'app', 'are', 'as', 'at', 'be', 'before',
+  'but', 'by', 'can', 'client', 'code', 'controller', 'create', 'data', 'do', 'endpoint', 'error',
+  'fetch', 'file', 'for', 'from', 'function', 'get', 'good', 'has', 'have', 'hello', 'how', 'i',
+  'if', 'in', 'into', 'is', 'it', 'key', 'layout', 'local', 'make', 'message', 'new', 'not', 'of',
+  'on', 'or', 'please', 'query', 'react', 'return', 'set', 'signal', 'storage', 'text', 'that',
+  'the', 'this', 'to', 'type', 'typescript', 'use', 'user', 'was', 'we', 'what', 'when', 'with',
+  'word', 'work', 'yes', 'you', 'your'
+])
+
+const russianWords = new Set([
+  'а', 'будет', 'без', 'был', 'было', 'в', 'вам', 'вас', 'вот', 'все', 'всего', 'вы',
+  'да', 'давай', 'дела', 'для', 'до', 'добавь', 'его', 'если', 'есть', 'еще', 'и', 'из',
+  'или', 'к', 'как', 'клавиатура', 'когда', 'который', 'можем', 'можно', 'мы', 'на', 'надо', 'не',
+  'но', 'новый', 'нужно', 'о', 'он', 'она', 'оно', 'от', 'по', 'пока', 'потом', 'почему',
+  'привет', 'приложение', 'с', 'сейчас', 'сделай', 'так', 'текст', 'то', 'только', 'тут', 'ты', 'у',
+  'уже', 'хорошо', 'хочу', 'что', 'чтобы', 'это', 'этот', 'я'
+])
+
+const englishNgrams = ['th', 'he', 'in', 'er', 'an', 're', 'on', 'at', 'en', 'nd', 'ti', 'es', 'or', 'te', 'of']
+const russianNgrams = ['ст', 'но', 'ен', 'то', 'на', 'ов', 'ни', 'ра', 'во', 'ко', 'пр', 'по', 'ет', 'ть', 'ог']
+
+export function isLetterKey(keycode: number): boolean {
+  return physicalLetters[keycode] !== undefined
+}
+
+export function wordForLayout(
+  strokes: readonly PhysicalKeyStroke[],
+  layout: SupportedKeyboardLayout
+): string {
+  const index = layout === 'en' ? 0 : 1
+  return strokes.map((stroke) => {
+    const pair = physicalLetters[stroke.keycode]
+    if (!pair) return ''
+    const character = pair[index]
+    return stroke.shiftKey ? character.toLocaleUpperCase(layout) : character
+  }).join('')
+}
+
+export function findLayoutCorrection(
+  strokes: readonly PhysicalKeyStroke[],
+  activeLayout: SupportedKeyboardLayout
+): LayoutCorrection | null {
+  if (strokes.length < 2 || strokes.length > 40) return null
+  const otherLayout: SupportedKeyboardLayout = activeLayout === 'en' ? 'ru' : 'en'
+  const original = wordForLayout(strokes, activeLayout)
+  const replacement = wordForLayout(strokes, otherLayout)
+  const originalScore = wordScore(original, activeLayout)
+  const replacementScore = wordScore(replacement, otherLayout)
+  const replacementKnown = dictionaryFor(otherLayout).has(replacement.toLocaleLowerCase(otherLayout))
+  const originalKnown = dictionaryFor(activeLayout).has(original.toLocaleLowerCase(activeLayout))
+  if (originalKnown || (!replacementKnown && replacementScore < originalScore + 5)) return null
+  return { original, replacement }
+}
+
+function wordScore(word: string, layout: SupportedKeyboardLayout): number {
+  const lower = word.toLocaleLowerCase(layout)
+  let score = dictionaryFor(layout).has(lower) ? 12 : 0
+  for (const ngram of layout === 'en' ? englishNgrams : russianNgrams) {
+    if (lower.includes(ngram)) score += 1
+  }
+  const vowels = layout === 'en' ? /[aeiouy]/gu : /[аеёиоуыэюя]/gu
+  if (vowels.test(lower)) score += 1
+  return score
+}
+
+function dictionaryFor(layout: SupportedKeyboardLayout): ReadonlySet<string> {
+  return layout === 'en' ? englishWords : russianWords
+}

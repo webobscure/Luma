@@ -76,14 +76,15 @@ async function getWindowsActiveApplication(): Promise<ActiveApplicationContext> 
     'Write-Output $process.ProcessName',
     'try { Write-Output $process.Path } catch { Write-Output "" }',
     'Write-Output $process.MainWindowTitle',
-    'Write-Output ([CVWindow]::IsElevated([uint32]$processIdentifier))'
+    'Write-Output ([CVWindow]::IsElevated([uint32]$processIdentifier))',
+    'try { Add-Type -AssemblyName UIAutomationClient; $focused=[System.Windows.Automation.AutomationElement]::FocusedElement; Write-Output ([bool]$focused.GetCurrentPropertyValue([System.Windows.Automation.AutomationElement]::IsPasswordProperty)) } catch { Write-Output "True" }'
   ].join(';')
   const { stdout } = await execFileAsync(
     'powershell.exe',
     ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command],
     { windowsHide: true, timeout: 3_000 }
   )
-  const [processId, applicationName, executablePath, windowTitle, elevated] = stdout.trim().split(/\r?\n/u)
+  const [processId, applicationName, executablePath, windowTitle, elevated, secureField] = stdout.trim().split(/\r?\n/u)
   return {
     platform: 'win32',
     processId: Number(processId) || undefined,
@@ -91,6 +92,7 @@ async function getWindowsActiveApplication(): Promise<ActiveApplicationContext> 
     executablePath,
     windowTitle,
     isElevated: elevated?.trim().toLocaleLowerCase() === 'true',
+    isSecureField: secureField?.trim().toLocaleLowerCase() !== 'false',
     capturedAt: new Date().toISOString()
   }
 }

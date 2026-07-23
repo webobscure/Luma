@@ -17,6 +17,10 @@ The application currently provides:
 - local Parakeet TDT 0.6B V3 INT8 recognition on Windows x64 through sherpa-onnx;
 - direct Unicode insertion without the clipboard, with accessibility,
   transactional clipboard and internal-editor fallbacks.
+- three product modes: dictation only, dictation plus keyboard-layout
+  correction, or keyboard-layout correction without microphone features;
+- conservative local correction of high-confidence Russian/English layout
+  mistakes such as `Ghbdtn` → `Привет`.
 
 Audio and transcription stay on the device. The platform-specific runtime downloads
 the Parakeet model once on the first run and keeps it in its local model cache.
@@ -94,6 +98,12 @@ the QA checklist.
 The default activation mode is hold-to-talk: hold right Option on macOS or right
 Ctrl on Windows, speak, and release to transcribe and insert. Toggle mode with
 `CommandOrControl+Shift+Space` is available in settings.
+
+The initial setup and **Settings → General** let the user choose which product
+capabilities are active. Existing installations migrate to dictation-only, so
+global normal-typing observation is never enabled implicitly. Keyboard modes
+keep only the current physical-key sequence in memory, do not log it, and skip
+fields that the platform reports as protected.
 
 On macOS, global hotkeys and external insertion require **System Settings →
 Privacy & Security → Accessibility** access for Cure Voicer. Direct insertion

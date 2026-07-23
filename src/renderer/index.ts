@@ -17,6 +17,7 @@ import { settingsDataStore } from './app/settings-data-store'
 import { modelSettingsStore } from './app/model-settings-store'
 import { coreSettingsController } from './app/core-settings-controller'
 import { settingsShellController } from './app/settings-shell-controller'
+import { productModeHasDictation } from '../shared/product-mode'
 
 const api = window.cureVoicer as CureVoicerApi | undefined
 const i18n = new I18nStore('system', navigator.language)
@@ -45,6 +46,7 @@ let holdKeyCaptureTimer: number | null = null
 let microphonePermissionGranted = false
 let microphonePermissionDenied = false
 let preferences: AppPreferences = {
+  productMode: 'dictation',
   launchAtLogin: false,
   activationMode: 'hold',
   accelerator: 'CommandOrControl+Shift+Space',
@@ -105,6 +107,7 @@ async function setState(nextState: RecordingState): Promise<void> {
 }
 
 async function toggleRecording(): Promise<void> {
+  if (!productModeHasDictation(preferences.productMode)) return
   if (state === 'starting' || state === 'transcribing') return
 
   if (state === 'recording') {
@@ -344,6 +347,7 @@ function showOnboarding(firstRun = false): void {
   renderOnboardingPermissions()
   renderOnboardingModelStatus()
   onboardingController.update({
+    productMode: preferences.productMode,
     holdKeyGlyph: holdKeyGlyphFor(preferences.holdKey),
     holdKeyLabel: formatHoldKey(preferences.holdKey, appPlatform),
     transcript: ''
@@ -408,10 +412,10 @@ async function requestOnboardingAccessibility(): Promise<void> {
 async function finishOnboarding(): Promise<void> {
   onboardingController.update({ busy: true })
   try {
-    if (!microphonePermissionGranted) {
+    if (productModeHasDictation(preferences.productMode) && !microphonePermissionGranted) {
       const granted = await requestOnboardingMicrophone()
       if (!granted) {
-        renderOnboardingStep(1)
+        renderOnboardingStep(2)
         onboardingController.update({
           busy: false,
           permissionMessage: i18n.translate('onboarding.permissionRequiredMicrophone')
@@ -420,13 +424,20 @@ async function finishOnboarding(): Promise<void> {
       }
     }
 
-    if (appPlatform === 'darwin' && preferences.activationMode === 'hold') {
+    if (
+      appPlatform === 'darwin' &&
+      (preferences.productMode !== 'dictation' || preferences.activationMode === 'hold')
+    ) {
       globalInputAvailable = (await api?.getAppInfo())?.globalInputAvailable ?? true
       if (!globalInputAvailable) {
-        renderOnboardingStep(1)
+        renderOnboardingStep(2)
         onboardingController.update({
           busy: false,
-          permissionMessage: i18n.translate('onboarding.permissionRequiredAccessibility')
+          permissionMessage: i18n.translate(
+            preferences.productMode === 'dictation'
+              ? 'onboarding.permissionRequiredAccessibility'
+              : 'onboarding.permissionRequiredKeyboardAccessibility'
+          )
         })
         return
       }
@@ -623,10 +634,26 @@ function getElement<T extends HTMLElement = HTMLElement>(id: string): T {
 coreSettingsController.configure({
   toggleRecording,
   updatePreferences: async (patch) => {
+    if (
+      patch.productMode === 'keyboard' &&
+      (state === 'starting' || state === 'recording' || state === 'transcribing')
+    ) {
+      await cancelRecording()
+    }
     if (isCapturingHoldKey && patch.activationMode && patch.activationMode !== 'hold') {
       await cancelHoldKeyCapture()
     }
-    return updatePreferences(patch)
+    const updated = await updatePreferences(patch)
+    if (
+      updated &&
+      patch.productMode !== undefined &&
+      patch.productMode !== 'dictation' &&
+      appPlatform === 'darwin' &&
+      !globalInputAvailable
+    ) {
+      await requestOnboardingAccessibility()
+    }
+    return updated
   },
   beginHoldKeyCapture,
   cancelHoldKeyCapture,
@@ -649,6 +676,9 @@ onboardingController.configure({
     await requestOnboardingMicrophone()
   },
   requestAccessibility: requestOnboardingAccessibility,
+  setProductMode: async (productMode) => {
+    await updatePreferences({ productMode })
+  },
   toggleRecording,
   finish: finishOnboarding
 })

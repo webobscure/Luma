@@ -1,5 +1,6 @@
 import type {
   AsrStatus,
+  ProductMode,
   RecordingState
 } from '../../../shared/contracts'
 
@@ -7,6 +8,7 @@ export interface OnboardingSnapshot {
   visible: boolean
   firstRun: boolean
   step: number
+  productMode: ProductMode
   busy: boolean
   platform: NodeJS.Platform
   globalInputAvailable: boolean
@@ -22,6 +24,7 @@ export interface OnboardingSnapshot {
 export interface OnboardingActions {
   requestMicrophone(): Promise<void>
   requestAccessibility(): Promise<void>
+  setProductMode(mode: ProductMode): Promise<void>
   toggleRecording(): Promise<void>
   finish(): Promise<void>
 }
@@ -30,6 +33,7 @@ const initialSnapshot: OnboardingSnapshot = {
   visible: false,
   firstRun: true,
   step: 0,
+  productMode: 'dictation',
   busy: false,
   platform: 'darwin',
   globalInputAvailable: false,
@@ -72,7 +76,7 @@ export class OnboardingController {
   }
 
   setStep(step: number): void {
-    this.update({ step: Math.max(0, Math.min(3, step)), permissionMessage: undefined })
+    this.update({ step: Math.max(0, Math.min(4, step)), permissionMessage: undefined })
   }
 
   update(patch: Partial<OnboardingSnapshot>): void {
@@ -90,6 +94,11 @@ export class OnboardingController {
     await this.actions?.requestAccessibility()
   }
 
+  async setProductMode(mode: ProductMode): Promise<void> {
+    this.update({ productMode: mode })
+    await this.actions?.setProductMode(mode)
+  }
+
   async toggleRecording(): Promise<void> {
     await this.actions?.toggleRecording()
   }
@@ -104,6 +113,7 @@ function sameSnapshot(left: OnboardingSnapshot, right: OnboardingSnapshot): bool
     left.visible === right.visible &&
     left.firstRun === right.firstRun &&
     left.step === right.step &&
+    left.productMode === right.productMode &&
     left.busy === right.busy &&
     left.platform === right.platform &&
     left.globalInputAvailable === right.globalInputAvailable &&

@@ -44,6 +44,7 @@ export interface ApplicationServices {
   commandUi: CommandUiBridge
   integrations: IntegrationRegistry
   recording: RecordingService
+  input: PlatformTextInputService
 }
 
 export function createApplicationServices(mainDirectory: string): ApplicationServices {
@@ -139,6 +140,7 @@ export function createApplicationServices(mainDirectory: string): ApplicationSer
       transformations,
       voiceCommands,
       (commandId) => commandUi.confirm(commandId)
-    )
+    ),
+    input
   }
 }

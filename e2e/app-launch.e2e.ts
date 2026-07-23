@@ -39,6 +39,16 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     expect(security.diagnosticType).toBe('function')
 
     await expect(page.locator('#onboarding')).toBeVisible()
+    await page.locator('#onboarding').getByRole('button', { name: 'Продолжить' }).click()
+    await expect(page.getByRole('heading', { name: 'Как вы будете использовать Cure Voicer?' })).toBeVisible()
+    const keyboardOnly = page.locator('#onboarding').getByRole('radio', { name: /Только клавиатура/u })
+    await keyboardOnly.click()
+    await expect(keyboardOnly).toHaveAttribute('aria-checked', 'true')
+    await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then((info) => info.preferences.productMode))).toBe('keyboard')
+    const dictationOnly = page.locator('#onboarding').getByRole('radio', { name: /Только диктовка/u })
+    await dictationOnly.click()
+    await expect(dictationOnly).toHaveAttribute('aria-checked', 'true')
+    await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then((info) => info.preferences.productMode))).toBe('dictation')
     await page.locator('#onboarding').evaluate((element) => {
       ;(element as HTMLElement).hidden = true
     })

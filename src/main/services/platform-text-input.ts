@@ -5,6 +5,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import type { PlatformTextInputPort } from '../../modules/insertion/ports'
 import type { ActiveApplicationContext } from '../../shared/types/insertion'
+import type { SupportedKeyboardLayout } from '../../modules/keyboard-layout/layout-correction'
 import { MACOS_PASTE_SCRIPT } from '../../shared/platform-shortcuts'
 import {
   canUseAccessibilityInsertion,
@@ -127,6 +128,35 @@ export class PlatformTextInputService implements PlatformTextInputPort {
     }
     throw new Error('Copy shortcut is unsupported on this platform')
   }
+
+  async getActiveKeyboardLayout(): Promise<SupportedKeyboardLayout | 'unknown'> {
+    if (process.platform === 'darwin') {
+      const { stdout } = await execFileAsync(this.macInputBinary, ['layout'], { timeout: 3_000 })
+      const layout = stdout.trim()
+      return layout === 'en' || layout === 'ru' ? layout : 'unknown'
+    }
+    if (process.platform === 'win32') return getWindowsKeyboardLayout()
+    return 'unknown'
+  }
+
+  async replaceRecentText(characterCount: number, replacement: string): Promise<void> {
+    if (!Number.isInteger(characterCount) || characterCount < 1 || characterCount > 128) {
+      throw new Error('Invalid replacement length')
+    }
+    if (process.platform === 'darwin') {
+      await execFileAsync(
+        this.macInputBinary,
+        ['replace', String(characterCount), encodeText(replacement)],
+        { timeout: 5_000 }
+      )
+      return
+    }
+    if (process.platform === 'win32') {
+      await runWindowsTextReplacement(characterCount, replacement)
+      return
+    }
+    throw new Error('Keyboard layout correction is unsupported on this platform')
+  }
 }
 
 const windowsUnicodeScript = String.raw`
@@ -137,7 +167,16 @@ public static class CureVoicerUnicodeInput {
   [StructLayout(LayoutKind.Explicit)] public struct InputUnion { [FieldOffset(0)] public KEYBDINPUT ki; }
   [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public UIntPtr dwExtraInfo; }
   [DllImport("user32.dll", SetLastError=true)] static extern uint SendInput(uint count, INPUT[] inputs, int size);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr processId);
+  [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint threadId);
   const uint INPUT_KEYBOARD = 1; const uint KEYEVENTF_KEYUP = 2; const uint KEYEVENTF_UNICODE = 4;
+  static void Key(ushort virtualKey) {
+    var down = new INPUT { type = INPUT_KEYBOARD, U = new InputUnion { ki = new KEYBDINPUT { wVk = virtualKey } } };
+    var up = new INPUT { type = INPUT_KEYBOARD, U = new InputUnion { ki = new KEYBDINPUT { wVk = virtualKey, dwFlags = KEYEVENTF_KEYUP } } };
+    var inputs = new INPUT[] { down, up };
+    if (SendInput(2, inputs, Marshal.SizeOf(typeof(INPUT))) != 2) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+  }
   public static void Type(string value) {
     foreach (char character in value) {
       var down = new INPUT { type = INPUT_KEYBOARD, U = new InputUnion { ki = new KEYBDINPUT { wScan = character, dwFlags = KEYEVENTF_UNICODE } } };
@@ -145,6 +184,17 @@ public static class CureVoicerUnicodeInput {
       var inputs = new INPUT[] { down, up };
       if (SendInput(2, inputs, Marshal.SizeOf(typeof(INPUT))) != 2) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
     }
+  }
+  public static void Replace(int count, string value) {
+    for (int index = 0; index < count; index++) Key(0x08);
+    Type(value);
+  }
+  public static string Layout() {
+    uint threadId = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
+    int language = unchecked((int)GetKeyboardLayout(threadId).ToInt64()) & 0xffff;
+    if (language == 0x0419) return "ru";
+    if (language == 0x0409) return "en";
+    return "unknown";
   }
 }`
 
@@ -169,6 +219,36 @@ async function runWindowsUnicodeInput(text: string, signal?: AbortSignal): Promi
     ],
     { windowsHide: true, timeout: 15_000, signal }
   )
+}
+
+async function runWindowsTextReplacement(characterCount: number, text: string): Promise<void> {
+  const command = windowsBridgeCommand(
+    '$value=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($args[1])); [CureVoicerUnicodeInput]::Replace([int]$args[0], $value)'
+  )
+  await execFileAsync(
+    'powershell.exe',
+    ['-NoLogo', '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', command, String(characterCount), encodeText(text)],
+    { windowsHide: true, timeout: 5_000 }
+  )
+}
+
+async function getWindowsKeyboardLayout(): Promise<SupportedKeyboardLayout | 'unknown'> {
+  const command = windowsBridgeCommand('[CureVoicerUnicodeInput]::Layout()')
+  const { stdout } = await execFileAsync(
+    'powershell.exe',
+    ['-NoLogo', '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', command],
+    { windowsHide: true, timeout: 3_000 }
+  )
+  const layout = stdout.trim()
+  return layout === 'en' || layout === 'ru' ? layout : 'unknown'
+}
+
+function windowsBridgeCommand(action: string): string {
+  return [
+    `$source=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(windowsUnicodeScript).toString('base64')}'))`,
+    'Add-Type -TypeDefinition $source',
+    action
+  ].join(';')
 }
 
 export function resolveMacInputBinary(): string {

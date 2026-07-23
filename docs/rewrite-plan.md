@@ -325,3 +325,15 @@ Clipboard-only and internal-editor modes remain explicit user choices.
 
 Reason: this is the only architecture that removes the Punto Switcher race from
 the default path rather than attempting to tune timing around it.
+
+### 2026-07-23 — explicit product modes and keyboard correction
+
+Decision: expose dictation-only, combined, and keyboard-only modes in onboarding
+and General settings. Existing profiles migrate to dictation-only. Keyboard
+correction is opt-in, local, word-scoped, high-confidence only, and uses native
+input rather than the clipboard.
+
+Reason: global keyboard observation must never be enabled by a migration or an
+unrelated dictation setting. A single capability policy now controls microphone
+requirements, recording shortcuts, the voice overlay and keyboard hooks on both
+platforms.

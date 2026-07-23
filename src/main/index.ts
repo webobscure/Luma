@@ -66,6 +66,12 @@ import electronUpdater from 'electron-updater'
 import { SignedUpdateService } from './services/signed-update-service'
 import { isCurrentApplicationSigned } from './security/application-signature'
 import { ConsoleDiagnosticSink, StructuredLogger } from '../modules/diagnostics/structured-logger'
+import { KeyboardLayoutCorrectionService } from './services/keyboard-layout-correction'
+import {
+  isProductMode,
+  productModeHasDictation,
+  productModeHasKeyboardCorrection
+} from '../shared/product-mode'
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
 const smokeTestMode = process.env.CURE_VOICER_SMOKE_TEST === '1'
@@ -108,8 +114,14 @@ const {
   integrations,
   voiceCommands,
   recording: recordingService,
-  smartCorrection: smartCorrectionService
+  smartCorrection: smartCorrectionService,
+  input: platformTextInput
 } = applicationServices
+const keyboardLayoutCorrection = new KeyboardLayoutCorrectionService(
+  platformTextInput,
+  activeApplications,
+  process.pid
+)
 
 let mainWindow: BrowserWindow | null = null
 let overlayWindow: BrowserWindow | null = null
@@ -118,6 +130,7 @@ let trayMenu: Menu | null = null
 let currentState: RecordingState = 'idle'
 let overlayPlacement: OverlayPlacement = { mode: 'bottom-center' }
 let preferences: AppPreferences = {
+  productMode: 'dictation',
   launchAtLogin: false,
   activationMode: 'hold',
   accelerator: defaultAccelerator,
@@ -333,7 +346,11 @@ function createOverlayWindow(): BrowserWindow {
     window.webContents.send(IPC.overlayState, currentState)
     window.webContents.send(IPC.overlayPreferencesChanged, preferences)
     positionOverlay(window)
-    if (preferences.onboardingCompleted && preferences.showOverlayWhenIdle) {
+    if (
+      preferences.onboardingCompleted &&
+      productModeHasDictation(preferences.productMode) &&
+      preferences.showOverlayWhenIdle
+    ) {
       window.showInactive()
     }
   })
@@ -400,13 +417,18 @@ function rebuildTrayMenu(appTray = tray): void {
     error: 'Повторить запись'
   }
 
+  const dictationEnabled = productModeHasDictation(preferences.productMode)
   trayMenu = Menu.buildFromTemplate([
     {
-      label: preferences.onboardingCompleted
+      label: preferences.onboardingCompleted && !dictationEnabled
+        ? 'Автокоррекция клавиатуры включена'
+        : preferences.onboardingCompleted
         ? stateLabels[currentState]
         : 'Завершить настройку…',
       enabled:
-        !preferences.onboardingCompleted ||
+        !dictationEnabled
+          ? false
+          : !preferences.onboardingCompleted ||
         (currentState !== 'starting' && currentState !== 'transcribing'),
       click: preferences.onboardingCompleted ? requestRecordingToggle : () => showWindow()
     },
@@ -448,11 +470,18 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.setRecordingState, (event, state: RecordingState) => {
     assertSettingsSender(event)
-    synchronizeLegacyRecordingEvent(recordingStateSchema.parse(state))
+    const validatedState = recordingStateSchema.parse(state)
+    if (!productModeHasDictation(preferences.productMode) && validatedState !== 'idle') {
+      throw new Error('Dictation is disabled in keyboard-only mode')
+    }
+    synchronizeLegacyRecordingEvent(validatedState)
   })
 
   ipcMain.handle(IPC.beginDictation, async (event, sessionId: string) => {
     assertSettingsSender(event)
+    if (!productModeHasDictation(preferences.productMode)) {
+      throw new Error('Dictation is disabled in keyboard-only mode')
+    }
     const operationId = dictationSessionIdSchema.parse(sessionId)
     const snapshot = dictationMachine.snapshot
     if (!isTerminalDictationState(snapshot.state)) {
@@ -524,6 +553,9 @@ function registerIpc(): void {
     IPC.finishRecording,
     async (event, payload: PcmRecordingPayload) => {
       assertSettingsSender(event)
+      if (!productModeHasDictation(preferences.productMode)) {
+        throw new Error('Dictation is disabled in keyboard-only mode')
+      }
       const validatedPayload = pcmRecordingPayloadSchema.parse(payload)
       if (activeRecordingFinish) return activeRecordingFinish
 
@@ -628,6 +660,7 @@ function registerIpc(): void {
       await saveAppState()
       overlayWindow?.webContents.send(IPC.overlayPreferencesChanged, preferences)
       updateOverlayState(currentState)
+      rebuildTrayMenu()
       return preferences
     }
   )
@@ -636,7 +669,11 @@ function registerIpc(): void {
     assertSettingsSender(event)
     if (process.platform !== 'darwin') return true
     systemPreferences.isTrustedAccessibilityClient(true)
-    return isGlobalInputAvailable()
+    const available = isGlobalInputAvailable()
+    if (available && preferences.onboardingCompleted && !hotkeyCaptureActive) {
+      configureRecordingActivation(preferences)
+    }
+    return available
   })
 
   ipcMain.handle(IPC.openSystemSettings, async (event, kind: unknown) => {
@@ -656,6 +693,11 @@ function registerIpc(): void {
   ipcMain.handle(IPC.completeOnboarding, async (event) => {
     assertSettingsSender(event)
     preferences = { ...preferences, onboardingCompleted: true }
+    if (productModeHasDictation(preferences.productMode) && !e2eTestMode) {
+      void asrEngine.prepare?.().catch((error) => {
+        console.warn('Could not prepare local ASR after onboarding', error)
+      })
+    }
     await saveAppState()
     try {
       configureRecordingActivation(preferences)
@@ -1070,10 +1112,12 @@ function requestRecordingToggle(): void {
     showWindow()
     return
   }
+  if (!productModeHasDictation(preferences.productMode)) return
   sendRecordingCommand('toggle')
 }
 
 function sendRecordingCommand(command: 'toggle' | 'start' | 'stop'): void {
+  if (!productModeHasDictation(preferences.productMode) && command !== 'stop') return
   const shouldStart =
     command === 'start' ||
     (command === 'toggle' && (currentState === 'idle' || currentState === 'error'))
@@ -1091,7 +1135,14 @@ function sendRecordingCommand(command: 'toggle' | 'start' | 'stop'): void {
 }
 
 function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
-  if (isTextInsertionInProgress()) return
+  if (isTextInsertionInProgress()) {
+    keyboardLayoutCorrection.reset()
+    return
+  }
+  if (productModeHasKeyboardCorrection(preferences.productMode)) {
+    keyboardLayoutCorrection.observe(event, preferences.blockedApplicationIds)
+  }
+  if (!productModeHasDictation(preferences.productMode)) return
   if (preferences.activationMode !== 'hold') return
   if (event.keycode !== activeHoldKeyCode || holdKeyPressed) return
   holdKeyPressed = true
@@ -1100,6 +1151,7 @@ function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
 
 function handleGlobalKeyUp(event: UiohookKeyboardEvent): void {
   if (isTextInsertionInProgress()) return
+  if (!productModeHasDictation(preferences.productMode)) return
   if (event.keycode !== activeHoldKeyCode || !holdKeyPressed) return
   holdKeyPressed = false
   sendRecordingCommand('stop')
@@ -1110,8 +1162,13 @@ function configureRecordingActivation(nextPreferences: AppPreferences): void {
   globalShortcut.unregisterAll()
   shortcutConflicts = []
   stopKeyboardHook()
+  const dictationEnabled = productModeHasDictation(nextPreferences.productMode)
+  const keyboardCorrectionEnabled = productModeHasKeyboardCorrection(nextPreferences.productMode)
+  const needsKeyboardHook = keyboardCorrectionEnabled || (
+    dictationEnabled && nextPreferences.activationMode === 'hold'
+  )
 
-  if (nextPreferences.activationMode === 'hold') {
+  if (needsKeyboardHook) {
     if (
       process.platform === 'darwin' &&
       !systemPreferences.isTrustedAccessibilityClient(false)
@@ -1119,16 +1176,18 @@ function configureRecordingActivation(nextPreferences: AppPreferences): void {
       registerSecondaryShortcuts(nextPreferences)
       return
     }
-    activeHoldKeyCode = holdKeyCode(nextPreferences.holdKey)
+    if (dictationEnabled) activeHoldKeyCode = holdKeyCode(nextPreferences.holdKey)
     uIOhook.on('keydown', handleGlobalKeyDown)
     uIOhook.on('keyup', handleGlobalKeyUp)
     uIOhook.start()
     keyboardHookRunning = true
-    registerSecondaryShortcuts(nextPreferences)
-    return
   }
 
-  if (!globalShortcut.register(nextPreferences.accelerator, requestRecordingToggle)) {
+  if (
+    dictationEnabled &&
+    nextPreferences.activationMode === 'toggle' &&
+    !globalShortcut.register(nextPreferences.accelerator, requestRecordingToggle)
+  ) {
     throw new Error('Эта горячая клавиша уже занята другой программой')
   }
   registerSecondaryShortcuts(nextPreferences)
@@ -1281,6 +1340,7 @@ function isGlobalInputAvailable(): boolean {
 
 function stopKeyboardHook(): void {
   holdKeyPressed = false
+  keyboardLayoutCorrection.reset()
   uIOhook.removeListener('keydown', handleGlobalKeyDown)
   uIOhook.removeListener('keyup', handleGlobalKeyUp)
   if (!keyboardHookRunning) return
@@ -1311,7 +1371,7 @@ function holdKeyCode(key: HoldKey): number {
 
 function updateOverlayState(state: RecordingState): void {
   if (!overlayWindow || overlayWindow.isDestroyed()) return
-  if (!preferences.onboardingCompleted) {
+  if (!preferences.onboardingCompleted || !productModeHasDictation(preferences.productMode)) {
     overlayWindow.hide()
     return
   }
@@ -1487,6 +1547,7 @@ async function loadAppState(): Promise<void> {
     const stored = state.preferences
     if (stored) {
       preferences = {
+        productMode: isProductMode(stored.productMode) ? stored.productMode : 'dictation',
         launchAtLogin: typeof stored.launchAtLogin === 'boolean' ? stored.launchAtLogin : false,
         activationMode: isRecordingActivationMode(stored.activationMode)
           ? stored.activationMode
@@ -1607,6 +1668,18 @@ async function applyPreferencePatch(patch: Partial<AppPreferences>): Promise<App
   if (!patch || typeof patch !== 'object') throw new Error('Invalid preferences')
   const next = { ...preferences }
 
+  if (patch.productMode !== undefined) {
+    if (!isProductMode(patch.productMode)) throw new Error('Unsupported product mode')
+    if (
+      patch.productMode === 'keyboard' &&
+      currentState !== 'idle' &&
+      currentState !== 'error'
+    ) {
+      throw new Error('Stop the current dictation before enabling keyboard-only mode')
+    }
+    next.productMode = patch.productMode
+  }
+
   if (patch.accelerator !== undefined) {
     if (!isSupportedAccelerator(patch.accelerator)) throw new Error('Unsupported hotkey')
     next.accelerator = patch.accelerator
@@ -1699,6 +1772,7 @@ async function applyPreferencePatch(patch: Partial<AppPreferences>): Promise<App
   }
 
   const activationChanged =
+    next.productMode !== preferences.productMode ||
     next.activationMode !== preferences.activationMode ||
     next.accelerator !== preferences.accelerator ||
     next.holdKey !== preferences.holdKey ||
@@ -1711,6 +1785,15 @@ async function applyPreferencePatch(patch: Partial<AppPreferences>): Promise<App
       configureRecordingActivation(preferences)
       throw error
     }
+  }
+  if (
+    patch.productMode !== undefined &&
+    productModeHasDictation(next.productMode) &&
+    !e2eTestMode
+  ) {
+    void asrEngine.prepare?.().catch((error) => {
+      console.warn('Could not prepare local ASR after enabling dictation', error)
+    })
   }
   return next
 }
@@ -2055,7 +2138,11 @@ registerApplicationLifecycle({
       return
     }
 
-    if (!e2eTestMode) {
+    if (
+      !e2eTestMode &&
+      preferences.onboardingCompleted &&
+      productModeHasDictation(preferences.productMode)
+    ) {
       void asrEngine.prepare?.().catch((error) => {
         console.error('Could not prepare local ASR engine', error)
       })

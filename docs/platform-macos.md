@@ -12,8 +12,9 @@ Required permissions:
 - Input Monitoring may be required by macOS for the global keyboard hook on
   some system configurations.
 
-The input helper accepts fixed commands plus base64 UTF-8 data. It never invokes
-a shell. It detects `AXSecureTextField` and reports only application identity,
+The input helper accepts fixed commands plus bounded counts and base64 UTF-8
+data. Its layout and replace commands support local keyboard correction without
+the clipboard, and it never invokes a shell. It detects `AXSecureTextField` and reports only application identity,
 PID, focused-window title and the secure-field boolean; it does not read field
 contents. Window titles are used for in-memory integration matching and are not
 included in diagnostics or logs.

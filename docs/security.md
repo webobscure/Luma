@@ -96,6 +96,19 @@ and fallback fact—not payload content.
 - Fail to editor/copy with an actionable diagnostic when privilege boundaries or
   target restrictions prevent insertion.
 
+## Keyboard-layout correction
+
+- It is disabled by default and starts only after the user selects a keyboard
+  product mode during onboarding or in settings.
+- The global hook buffers physical keys for the current word only. Completed
+  words are discarded and neither words nor key codes are logged or persisted.
+- Correction is deliberately conservative and runs only when the alternate
+  Russian/English layout has high confidence.
+- The target application and protected-field status are checked before a
+  replacement. Unknown protection status fails closed, blocked applications are
+  skipped, and a target change cancels the operation.
+- Replacement uses native keyboard input and never touches the clipboard.
+
 ## Release security status
 
 - macOS hardened-runtime entitlements, Developer ID signing input, explicit

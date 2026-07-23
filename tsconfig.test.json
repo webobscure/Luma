@@ -24,6 +24,7 @@
     "src/renderer/features/onboarding/onboarding-controller.ts",
     "src/shared/contracts.ts",
     "src/shared/platform-shortcuts.ts",
+    "src/shared/product-mode.ts",
     "src/shared/smart-correction.ts",
     "src/shared/transcript-postprocessor.ts",
     "src/shared/vocabulary.ts",
@@ -35,6 +36,7 @@
     "src/main/ipc/**/*.ts",
     "src/main/storage/**/*.ts",
     "src/main/services/signed-update-service.ts",
+    "src/main/services/keyboard-layout-correction.ts",
     "src/main/security/**/*.ts"
   ]
 }

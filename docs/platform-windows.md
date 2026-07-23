@@ -14,6 +14,11 @@ and token inspection. A normal process cannot inject
 input into a higher-integrity target because of UIPI. Cure Voicer does not ask
 for elevation; that provider fails and the policy falls back to a safe mode.
 
+Keyboard mode resolves the foreground thread layout with `GetKeyboardLayout`,
+checks the focused UI Automation element's password flag, and replaces only a
+completed high-confidence word with bounded Backspace and Unicode `SendInput`
+events. If the protected-field status is unavailable, correction is skipped.
+
 Microphone permission is managed by Windows privacy settings. Distribution
 builds use per-user NSIS and portable x64 targets. Production releases should be
 Authenticode-signed to reduce SmartScreen warnings; SmartScreen reputation

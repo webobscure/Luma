@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
-import type { AppPreferences, HoldKey, RecordingState } from '../../../shared/contracts'
+import type { AppPreferences, HoldKey, ProductMode, RecordingState } from '../../../shared/contracts'
 import type { CoreSettingsController } from '../../app/core-settings-controller'
 import { holdKeyGlyph } from '../../app/core-settings-controller'
 import { useI18n } from '../../app/i18n/i18n-context'
+import { productModeHasDictation } from '../../../shared/product-mode'
 
 export function GeneralSettingsPage({
   controller,
@@ -19,6 +20,7 @@ export function GeneralSettingsPage({
   const detail = snapshot.recordingDetail || stateCopy.detail
   const disabled = snapshot.recordingState === 'starting' || snapshot.recordingState === 'transcribing'
   const holdLabel = formatHoldKey(preferences.holdKey, snapshot.platform, locale)
+  const dictationEnabled = productModeHasDictation(preferences.productMode)
 
   return (
     <div className="general-settings-feature">
@@ -30,13 +32,30 @@ export function GeneralSettingsPage({
             {Array.from({ length: 15 }, (_, index) => <span key={index} style={meterStyle(index, snapshot.audioLevel)} />)}
           </div>
         </div>
-        <button className="test-button" type="button" disabled={disabled} onClick={() => void controller.toggleRecording()}>
+        <button className="test-button" type="button" hidden={!dictationEnabled} disabled={disabled} onClick={() => void controller.toggleRecording()}>
           {snapshot.recordingState === 'recording' ? t('common.stopRecording') : t('general.test')}
         </button>
       </article>
 
-      <div className="group-label">{t('general.quickAccess')}</div>
-      <div className="settings-group">
+      <div className="group-label">{t('general.functionality')}</div>
+      <div className="product-mode-settings" role="radiogroup" aria-label={t('general.functionality')}>
+        {(['dictation', 'dictation-keyboard', 'keyboard'] as const).map((mode) => (
+          <button
+            type="button"
+            role="radio"
+            aria-checked={preferences.productMode === mode}
+            key={mode}
+            onClick={() => update({ productMode: mode })}
+          >
+            <strong>{t(productModeTitleKey(mode))}</strong>
+            <span>{t(productModeDetailKey(mode))}</span>
+          </button>
+        ))}
+      </div>
+
+      {dictationEnabled && <>
+        <div className="group-label">{t('general.quickAccess')}</div>
+        <div className="settings-group">
         <SettingRow symbol="⚡" color="orange" title={t('general.activation')} detail={t('general.activationDetail')}>
           <div className="mode-segmented" role="group" aria-label={t('general.activation')}>
             <button type="button" aria-pressed={preferences.activationMode === 'hold'} onClick={() => update({ activationMode: 'hold' })}>{t('general.hold')}</button>
@@ -65,10 +84,10 @@ export function GeneralSettingsPage({
           </select>
         </SettingRow>
         <SettingRow symbol="☀" color="green" title={t('general.launchAtLogin')} detail={t('general.launchAtLoginDetail')}><Toggle checked={preferences.launchAtLogin} onChange={(value) => update({ launchAtLogin: value })} /></SettingRow>
-      </div>
+        </div>
 
-      <div className="group-label">{t('general.recognition')}</div>
-      <div className="settings-group">
+        <div className="group-label">{t('general.recognition')}</div>
+        <div className="settings-group">
         <SettingRow symbol="P3" color="indigo" title={t('general.localModel')} detail={t('general.localModelDetail')}><span className="model-badge">{snapshot.asrStatus.engine}</span></SettingRow>
         <SettingRow symbol="◎" color="green" title={t('general.language')} detail={t('models.languages')}><span className="row-value">{t('models.auto')}</span></SettingRow>
         <SettingRow symbol="◷" color="orange" title={t('general.silenceStop')} detail={t('general.silenceStopDetail')}>
@@ -76,12 +95,36 @@ export function GeneralSettingsPage({
             <option value={0}>{t('general.off')}</option><option value={2000}>{t('general.seconds', { count: 2 })}</option><option value={3000}>{t('general.seconds', { count: 3 })}</option><option value={5000}>{t('general.seconds', { count: 5 })}</option>
           </select>
         </SettingRow>
-      </div>
+        </div>
+      </>}
+      {preferences.productMode !== 'dictation' && (
+        <>
+          <div className="group-label">{t('general.keyboardCorrection')}</div>
+          <div className="settings-group">
+            <SettingRow symbol="⌨" color="blue" title={t('general.keyboardCorrectionActive')} detail={snapshot.globalInputAvailable ? t('general.keyboardCorrectionDetail') : t('general.accessibilityRequired')}>
+              <span className={snapshot.globalInputAvailable ? 'row-value positive' : 'row-value'}>
+                {snapshot.globalInputAvailable ? t('dictation.enabled') : t('general.permissionRequired')}
+              </span>
+            </SettingRow>
+            <SettingRow symbol="⌁" color="green" title={t('general.keyboardCorrectionPrivacy')} detail={t('general.keyboardCorrectionPrivacyDetail')}>
+              <span className="row-value">{t('models.local')}</span>
+            </SettingRow>
+          </div>
+        </>
+      )}
       <div className="group-label">{t('general.help')}</div>
       <div className="settings-group"><SettingRow symbol="?" color="blue" title={t('general.onboarding')} detail={t('general.onboardingDetail')}><button className="model-retry" type="button" onClick={controller.restartOnboarding}>{t('general.open')}</button></SettingRow></div>
       {snapshot.error && <p className="inline-message" role="status">{snapshot.error}</p>}
     </div>
   )
+}
+
+function productModeTitleKey(mode: ProductMode): `productMode.${ProductMode}.title` {
+  return `productMode.${mode}.title`
+}
+
+function productModeDetailKey(mode: ProductMode): `productMode.${ProductMode}.detail` {
+  return `productMode.${mode}.detail`
 }
 
 function SettingRow({ symbol, color, title, detail, children }: { symbol: string; color: string; title: string; detail: string; children: React.ReactNode }): React.JSX.Element {
@@ -114,6 +157,12 @@ function formatHoldKey(key: HoldKey, platform: NodeJS.Platform, locale: 'ru' | '
 function recordingCopy(state: RecordingState, preferences: AppPreferences, platform: NodeJS.Platform, locale: 'ru' | 'en'): { label: string; detail: string } {
   const key = formatHoldKey(preferences.holdKey, platform, locale)
   const ru = locale === 'ru'
+  if (!productModeHasDictation(preferences.productMode)) {
+    return {
+      label: ru ? 'Автокоррекция клавиатуры включена' : 'Keyboard correction is active',
+      detail: ru ? 'Работает локально во всех обычных полях ввода' : 'Runs locally in regular text fields'
+    }
+  }
   const copy: Record<RecordingState, { label: string; detail: string }> = {
     idle: { label: ru ? 'Готов к диктовке' : 'Ready for dictation', detail: preferences.activationMode === 'hold' ? (ru ? `Удерживайте ${key} в любом поле ввода` : `Hold ${key} in any text field`) : (ru ? 'Нажмите горячую клавишу в любом поле ввода' : 'Press the hotkey in any text field') },
     starting: { label: ru ? 'Подключаем микрофон…' : 'Connecting microphone…', detail: ru ? 'При первом запуске подтвердите разрешение' : 'Confirm permission on first use' },

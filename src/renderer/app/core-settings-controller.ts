@@ -38,6 +38,7 @@ export interface CoreSettingsActions {
 }
 
 const initialPreferences: AppPreferences = {
+  productMode: 'dictation',
   launchAtLogin: false,
   activationMode: 'hold',
   accelerator: 'CommandOrControl+Shift+Space',

@@ -1,5 +1,6 @@
 import ApplicationServices
 import AppKit
+import Carbon
 import CoreGraphics
 import Foundation
 
@@ -37,6 +38,21 @@ struct CureVoicerInput {
                 try emitContext()
                 return
             }
+            if command == "layout" {
+                emitKeyboardLayout()
+                return
+            }
+            if command == "replace" {
+                guard
+                    CommandLine.arguments.count == 4,
+                    let count = Int(CommandLine.arguments[2]),
+                    (1...128).contains(count),
+                    let data = Data(base64Encoded: CommandLine.arguments[3]),
+                    let text = String(data: data, encoding: .utf8)
+                else { throw InputError.invalidArguments }
+                try replaceRecentText(count: count, with: text)
+                return
+            }
             guard CommandLine.arguments.count == 3 else { throw InputError.invalidArguments }
             if command == "activate" {
                 guard let processId = Int32(CommandLine.arguments[2]) else {
@@ -62,6 +78,28 @@ struct CureVoicerInput {
             fputs("\(error.localizedDescription)\n", stderr)
             exit(EXIT_FAILURE)
         }
+    }
+}
+
+private func emitKeyboardLayout() {
+    guard
+        let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
+        let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID)
+    else {
+        print("unknown")
+        return
+    }
+    let identifier = Unmanaged<CFString>.fromOpaque(pointer).takeUnretainedValue() as String
+    if identifier.localizedCaseInsensitiveContains("Russian") {
+        print("ru")
+    } else if
+        identifier.localizedCaseInsensitiveContains("US") ||
+        identifier.localizedCaseInsensitiveContains("ABC") ||
+        identifier.localizedCaseInsensitiveContains("British")
+    {
+        print("en")
+    } else {
+        print("unknown")
     }
 }
 
@@ -91,7 +129,9 @@ private func emitContext() throws {
         kAXFocusedUIElementAttribute as CFString,
         &focusedValue
     )
-    var isSecureField = false
+    // Fail closed: keyboard correction must never rewrite an element whose
+    // protection status could not be determined.
+    var isSecureField = true
     var windowTitle: String?
     if
         focusedResult == .success,
@@ -99,6 +139,7 @@ private func emitContext() throws {
         CFGetTypeID(focusedValue) == AXUIElementGetTypeID()
     {
         let focused = unsafeDowncast(focusedValue, to: AXUIElement.self)
+        isSecureField = false
         var subroleValue: CFTypeRef?
         if AXUIElementCopyAttributeValue(
             focused,
@@ -158,6 +199,19 @@ private func typeUnicode(_ text: String) throws {
         keyUp.post(tap: .cghidEventTap)
         usleep(2_000)
     }
+}
+
+private func replaceRecentText(count: Int, with text: String) throws {
+    for _ in 0..<count {
+        guard
+            let keyDown = CGEvent(keyboardEventSource: nil, virtualKey: 51, keyDown: true),
+            let keyUp = CGEvent(keyboardEventSource: nil, virtualKey: 51, keyDown: false)
+        else { throw InputError.focusedElementUnavailable }
+        keyDown.post(tap: .cghidEventTap)
+        keyUp.post(tap: .cghidEventTap)
+        usleep(1_000)
+    }
+    try typeUnicode(text)
 }
 
 private func insertThroughAccessibility(_ text: String) throws {

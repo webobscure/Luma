@@ -54,6 +54,7 @@ function applicationState(): StoredApplicationState {
 
 function preferences(): AppPreferences {
   return {
+    productMode: 'dictation',
     launchAtLogin: false,
     activationMode: 'hold',
     accelerator: 'CommandOrControl+Shift+Space',

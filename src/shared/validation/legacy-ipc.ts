@@ -39,6 +39,7 @@ export const holdKeySchema = z.enum([
 
 export const legacyPreferencesPatchSchema = z
   .object({
+    productMode: z.enum(['dictation', 'dictation-keyboard', 'keyboard']),
     launchAtLogin: z.boolean(),
     activationMode: z.enum(['toggle', 'hold']),
     accelerator: z.string().max(100),
