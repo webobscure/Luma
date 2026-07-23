@@ -13,8 +13,12 @@ Required permissions:
   some system configurations.
 
 The input helper accepts fixed commands plus bounded counts and base64 UTF-8
-data. Its layout and replace commands support local keyboard correction without
-the clipboard, and it never invokes a shell. It detects `AXSecureTextField` and reports only application identity,
+data. Its layout and keyboard-context commands support local keyboard correction
+without the clipboard and do not require the helper to receive a second
+Accessibility grant. Protected keyboard input is detected with macOS Secure
+Event Input; replacement is performed through the parent application's allowed
+System Events channel. The helper never invokes a shell. Its full accessibility
+context command also detects `AXSecureTextField` and reports only application identity,
 PID, focused-window title and the secure-field boolean; it does not read field
 contents. Window titles are used for in-memory integration matching and are not
 included in diagnostics or logs.

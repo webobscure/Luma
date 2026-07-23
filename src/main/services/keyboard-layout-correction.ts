@@ -3,7 +3,8 @@ import {
   findLayoutCorrection,
   isLetterKey,
   type PhysicalKeyStroke,
-  type SupportedKeyboardLayout
+  type SupportedKeyboardLayout,
+  wordForLayout
 } from '../../modules/keyboard-layout/layout-correction'
 import type { ActiveApplicationProvider } from '../../modules/insertion/ports'
 
@@ -11,6 +12,14 @@ const BACKSPACE_KEY = 14
 const SPACE_KEY = 57
 const ENTER_KEY = 28
 const TAB_KEY = 15
+const SEPARATOR_SETTLE_MS = 180
+const WORD_IDLE_MS = 500
+const MAX_BUFFERED_CHARACTERS = 120
+
+interface BufferedWord {
+  strokes: PhysicalKeyStroke[]
+  separator: string
+}
 
 export interface KeyboardCorrectionInput {
   getActiveKeyboardLayout(): Promise<SupportedKeyboardLayout | 'unknown'>
@@ -19,15 +28,19 @@ export interface KeyboardCorrectionInput {
 
 export class KeyboardLayoutCorrectionService {
   private strokes: PhysicalKeyStroke[] = []
+  private words: BufferedWord[] = []
   private generation = 0
   private contextPromise: ReturnType<ActiveApplicationProvider['getActiveApplication']> | null = null
   private layoutPromise: ReturnType<KeyboardCorrectionInput['getActiveKeyboardLayout']> | null = null
+  private environmentCapturedAt = 0
+  private correctionTimer: ReturnType<typeof setTimeout> | null = null
   private replacing = false
 
   constructor(
     private readonly input: KeyboardCorrectionInput,
     private readonly applications: ActiveApplicationProvider,
-    private readonly ownProcessId: number
+    private readonly ownProcessId: number,
+    private readonly reportFailure: (error: unknown) => void = () => undefined
   ) {}
 
   get isReplacing(): boolean {
@@ -35,10 +48,19 @@ export class KeyboardLayoutCorrectionService {
   }
 
   reset(): void {
+    if (this.correctionTimer) clearTimeout(this.correctionTimer)
+    this.correctionTimer = null
     this.generation += 1
     this.strokes = []
+    this.words = []
     this.contextPromise = null
     this.layoutPromise = null
+    this.environmentCapturedAt = 0
+  }
+
+  prepare(): void {
+    this.reset()
+    this.captureEnvironment()
   }
 
   observe(event: UiohookKeyboardEvent, blockedApplicationIds: readonly string[] = []): void {
@@ -48,41 +70,75 @@ export class KeyboardLayoutCorrectionService {
       return
     }
     if (isLetterKey(event.keycode)) {
-      if (this.strokes.length === 0) this.captureEnvironment()
-      if (this.strokes.length < 40) {
-        this.strokes.push({ keycode: event.keycode, shiftKey: event.shiftKey })
+      this.cancelScheduledCorrection()
+      if (this.strokes.length === 0 && this.words.length === 0) this.captureEnvironment()
+      if (this.strokes.length >= 40) {
+        this.reset()
+        return
       }
+      this.strokes.push({ keycode: event.keycode, shiftKey: event.shiftKey })
       this.generation += 1
+      if (this.bufferedCharacterCount() > MAX_BUFFERED_CHARACTERS) {
+        this.reset()
+        return
+      }
+      this.scheduleCorrection(WORD_IDLE_MS, blockedApplicationIds)
       return
     }
     if (event.keycode === BACKSPACE_KEY) {
-      this.strokes.pop()
+      this.cancelScheduledCorrection()
+      if (this.strokes.length > 0) {
+        this.strokes.pop()
+      } else {
+        const previousWord = this.words.pop()
+        if (previousWord) this.strokes = previousWord.strokes
+      }
       this.generation += 1
+      if (this.strokes.length > 0) this.scheduleCorrection(WORD_IDLE_MS, blockedApplicationIds)
       return
     }
     const separator = separatorFor(event.keycode)
     if (separator && this.strokes.length > 0) {
-      const strokes = this.strokes
-      const contextPromise = this.contextPromise
-      const layoutPromise = this.layoutPromise
-      const generation = ++this.generation
+      this.cancelScheduledCorrection()
+      this.words.push({ strokes: this.strokes, separator })
       this.strokes = []
-      this.contextPromise = null
-      this.layoutPromise = null
-      void this.correct(
-        strokes,
-        separator,
-        generation,
-        contextPromise,
-        layoutPromise,
-        new Set(blockedApplicationIds.map((value) => value.toLocaleLowerCase()))
-      ).catch(() => undefined)
+      this.generation += 1
+      this.scheduleCorrection(SEPARATOR_SETTLE_MS, blockedApplicationIds)
       return
     }
     this.reset()
   }
 
+  private cancelScheduledCorrection(): void {
+    if (!this.correctionTimer) return
+    clearTimeout(this.correctionTimer)
+    this.correctionTimer = null
+  }
+
+  private scheduleCorrection(delay: number, blockedApplicationIds: readonly string[]): void {
+    this.cancelScheduledCorrection()
+    const generation = this.generation
+    const blocked = new Set(blockedApplicationIds.map((value) => value.toLocaleLowerCase()))
+    this.correctionTimer = setTimeout(() => {
+      this.correctionTimer = null
+      void this.correct(generation, blocked).catch(this.reportFailure)
+    }, delay)
+  }
+
+  private bufferedCharacterCount(): number {
+    return this.strokes.length + this.words.reduce(
+      (total, word) => total + word.strokes.length + word.separator.length,
+      0
+    )
+  }
+
   private captureEnvironment(): void {
+    if (
+      this.contextPromise &&
+      this.layoutPromise &&
+      Date.now() - this.environmentCapturedAt < 2_000
+    ) return
+    this.environmentCapturedAt = Date.now()
     this.contextPromise = this.applications.getActiveApplication().catch(() => ({
       platform: 'unknown',
       capturedAt: new Date().toISOString(),
@@ -92,33 +148,46 @@ export class KeyboardLayoutCorrectionService {
   }
 
   private async correct(
-    strokes: readonly PhysicalKeyStroke[],
-    separator: string,
     generation: number,
-    contextPromise: ReturnType<ActiveApplicationProvider['getActiveApplication']> | null,
-    layoutPromise: ReturnType<KeyboardCorrectionInput['getActiveKeyboardLayout']> | null,
     blockedApplicationIds: ReadonlySet<string>
   ): Promise<void> {
+    const contextPromise = this.contextPromise
+    const layoutPromise = this.layoutPromise
     if (!contextPromise || !layoutPromise) return
     const [context, layout] = await Promise.all([contextPromise, layoutPromise])
-    if (generation !== this.generation) return
-    const currentContext = await this.applications.getActiveApplication().catch(() => null)
     if (
       generation !== this.generation ||
-      !currentContext ||
-      currentContext.processId !== context.processId ||
       layout === 'unknown' ||
       context.isSecureField !== false ||
-      currentContext.isSecureField !== false ||
       context.processId === this.ownProcessId ||
       Boolean(context.applicationId && blockedApplicationIds.has(context.applicationId.toLocaleLowerCase())) ||
       Boolean(context.executablePath && blockedApplicationIds.has(context.executablePath.toLocaleLowerCase()))
-    ) return
-    const correction = findLayoutCorrection(strokes, layout)
-    if (!correction || generation !== this.generation) return
+    ) {
+      if (generation === this.generation) this.reset()
+      return
+    }
+    const bufferedWords = [
+      ...this.words,
+      ...(this.strokes.length > 0 ? [{ strokes: this.strokes, separator: '' }] : [])
+    ]
+    let changed = false
+    const replacement = bufferedWords.map((word) => {
+      const correction = findLayoutCorrection(word.strokes, layout)
+      if (correction) changed = true
+      return `${correction?.replacement ?? wordForLayout(word.strokes, layout)}${word.separator}`
+    }).join('')
+    const characterCount = bufferedWords.reduce(
+      (total, word) => total + word.strokes.length + word.separator.length,
+      0
+    )
+    if (!changed || characterCount < 1 || generation !== this.generation) {
+      if (generation === this.generation) this.reset()
+      return
+    }
     this.replacing = true
     try {
-      await this.input.replaceRecentText(correction.original.length + separator.length, `${correction.replacement}${separator}`)
+      await this.input.replaceRecentText(characterCount, replacement)
+      this.reset()
     } finally {
       this.replacing = false
     }

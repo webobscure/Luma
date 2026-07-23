@@ -145,8 +145,14 @@ export class PlatformTextInputService implements PlatformTextInputPort {
     }
     if (process.platform === 'darwin') {
       await execFileAsync(
-        this.macInputBinary,
-        ['replace', String(characterCount), encodeText(replacement)],
+        '/usr/bin/osascript',
+        [
+          '-e',
+          'on run argv\nset deletionCount to (item 1 of argv) as integer\nset replacementText to item 2 of argv\ntell application "System Events"\nrepeat deletionCount times\nkey code 51\nend repeat\nkeystroke replacementText\nend tell\nend run',
+          '--',
+          String(characterCount),
+          replacement
+        ],
         { timeout: 5_000 }
       )
       return

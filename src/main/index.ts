@@ -120,7 +120,13 @@ const {
 const keyboardLayoutCorrection = new KeyboardLayoutCorrectionService(
   platformTextInput,
   activeApplications,
-  process.pid
+  process.pid,
+  (error) => {
+    console.warn(
+      'Keyboard layout correction failed',
+      error instanceof Error ? error.name : 'UnknownError'
+    )
+  }
 )
 
 let mainWindow: BrowserWindow | null = null
@@ -1157,6 +1163,14 @@ function handleGlobalKeyUp(event: UiohookKeyboardEvent): void {
   sendRecordingCommand('stop')
 }
 
+function handleGlobalMouseUp(): void {
+  if (
+    isTextInsertionInProgress() ||
+    !productModeHasKeyboardCorrection(preferences.productMode)
+  ) return
+  keyboardLayoutCorrection.prepare()
+}
+
 function configureRecordingActivation(nextPreferences: AppPreferences): void {
   if (holdKeyPressed) sendRecordingCommand('stop')
   globalShortcut.unregisterAll()
@@ -1179,8 +1193,10 @@ function configureRecordingActivation(nextPreferences: AppPreferences): void {
     if (dictationEnabled) activeHoldKeyCode = holdKeyCode(nextPreferences.holdKey)
     uIOhook.on('keydown', handleGlobalKeyDown)
     uIOhook.on('keyup', handleGlobalKeyUp)
+    if (keyboardCorrectionEnabled) uIOhook.on('mouseup', handleGlobalMouseUp)
     uIOhook.start()
     keyboardHookRunning = true
+    if (keyboardCorrectionEnabled) keyboardLayoutCorrection.prepare()
   }
 
   if (
@@ -1343,6 +1359,7 @@ function stopKeyboardHook(): void {
   keyboardLayoutCorrection.reset()
   uIOhook.removeListener('keydown', handleGlobalKeyDown)
   uIOhook.removeListener('keyup', handleGlobalKeyUp)
+  uIOhook.removeListener('mouseup', handleGlobalMouseUp)
   if (!keyboardHookRunning) return
   uIOhook.stop()
   keyboardHookRunning = false

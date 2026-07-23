@@ -23,11 +23,9 @@ export class SystemActiveApplicationProvider implements ActiveApplicationProvide
 }
 
 async function getMacActiveApplication(): Promise<ActiveApplicationContext> {
-  const nativeContext = await execFileAsync(resolveMacInputBinary(), ['context'], {
-    timeout: 3_000
-  }).catch(() => null)
+  const nativeContext = await getMacNativeContext()
   if (nativeContext) {
-    const parsed = macContextSchema.parse(JSON.parse(nativeContext.stdout))
+    const parsed = macContextSchema.parse(JSON.parse(nativeContext.stdout.toString()))
     return {
       platform: 'darwin',
       applicationName: parsed.applicationName ?? undefined,
@@ -49,20 +47,40 @@ async function getMacActiveApplication(): Promise<ActiveApplicationContext> {
     'on error',
     'set bundleId to ""',
     'end try',
-    'return processName & linefeed & processId & linefeed & bundleId',
+    'try',
+    'set focusedElement to value of attribute "AXFocusedUIElement" of frontProcess',
+    'set focusedSubrole to value of attribute "AXSubrole" of focusedElement',
+    'on error',
+    'set focusedSubrole to "UNKNOWN"',
+    'end try',
+    'return processName & "|||" & processId & "|||" & bundleId & "|||" & focusedSubrole',
     'end tell'
   ].join('\n')
   const { stdout } = await execFileAsync('/usr/bin/osascript', ['-e', script], {
     timeout: 3_000
   })
-  const [applicationName, processId, applicationId] = stdout.trim().split('\n')
+  const [applicationName, processId, applicationId, focusedSubrole] = stdout.trim().split('|||')
   return {
     platform: 'darwin',
     applicationName,
     applicationId,
     processId: Number(processId) || undefined,
+    isSecureField:
+      focusedSubrole === 'AXSecureTextField'
+        ? true
+        : focusedSubrole === 'UNKNOWN' || !focusedSubrole
+          ? undefined
+          : false,
     capturedAt: new Date().toISOString()
   }
+}
+
+async function getMacNativeContext(): Promise<Awaited<ReturnType<typeof execFileAsync>> | null> {
+  const binary = resolveMacInputBinary()
+  const accessibilityContext = await execFileAsync(binary, ['context'], { timeout: 3_000 })
+    .catch(() => null)
+  if (accessibilityContext) return accessibilityContext
+  return execFileAsync(binary, ['keyboard-context'], { timeout: 3_000 }).catch(() => null)
 }
 
 async function getWindowsActiveApplication(): Promise<ActiveApplicationContext> {

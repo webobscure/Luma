@@ -104,9 +104,9 @@ and fallback fact—not payload content.
   words are discarded and neither words nor key codes are logged or persisted.
 - Correction is deliberately conservative and runs only when the alternate
   Russian/English layout has high confidence.
-- The target application and protected-field status are checked before a
-  replacement. Unknown protection status fails closed, blocked applications are
-  skipped, and a target change cancels the operation.
+- The target application and protected-field status are captured for the
+  current buffered fragment. Mouse/application-switch input invalidates that context;
+  unknown protection status fails closed and blocked applications are skipped.
 - Replacement uses native keyboard input and never touches the clipboard.
 
 ## Release security status

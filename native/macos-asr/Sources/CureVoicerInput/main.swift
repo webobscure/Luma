@@ -32,14 +32,21 @@ struct CureVoicerInput {
     static func main() {
         do {
             guard CommandLine.arguments.count >= 2 else { throw InputError.invalidArguments }
-            guard AXIsProcessTrusted() else { throw InputError.accessibilityPermissionMissing }
             let command = CommandLine.arguments[1]
-            if command == "context" {
-                try emitContext()
-                return
-            }
+            // Reading the current input source does not require Accessibility.
+            // Keep this command available to the parent Electron process even
+            // though the helper has its own macOS trust identity.
             if command == "layout" {
                 emitKeyboardLayout()
+                return
+            }
+            if command == "keyboard-context" {
+                try emitKeyboardContext()
+                return
+            }
+            guard AXIsProcessTrusted() else { throw InputError.accessibilityPermissionMissing }
+            if command == "context" {
+                try emitContext()
                 return
             }
             if command == "replace" {
@@ -118,6 +125,22 @@ private struct ApplicationContext: Encodable {
     let processId: Int32?
     let windowTitle: String?
     let isSecureField: Bool
+}
+
+private func emitKeyboardContext() throws {
+    let application = NSWorkspace.shared.frontmostApplication
+    let context = ApplicationContext(
+        applicationName: application?.localizedName,
+        applicationId: application?.bundleIdentifier,
+        processId: application?.processIdentifier,
+        windowTitle: nil,
+        isSecureField: IsSecureEventInputEnabled()
+    )
+    let data = try JSONEncoder().encode(context)
+    guard let output = String(data: data, encoding: .utf8) else {
+        throw InputError.focusedElementUnavailable
+    }
+    print(output)
 }
 
 private func emitContext() throws {

@@ -330,10 +330,18 @@ the default path rather than attempting to tune timing around it.
 
 Decision: expose dictation-only, combined, and keyboard-only modes in onboarding
 and General settings. Existing profiles migrate to dictation-only. Keyboard
-correction is opt-in, local, word-scoped, high-confidence only, and uses native
+correction is opt-in, local, high-confidence only, and uses native
 input rather than the clipboard.
 
 Reason: global keyboard observation must never be enabled by a migration or an
 unrelated dictation setting. A single capability policy now controls microphone
 requirements, recording shortcuts, the voice overlay and keyboard hooks on both
 platforms.
+
+### 2026-07-23 — macOS keyboard-correction reliability
+
+The macOS layout and protected-input probes no longer depend on a second
+Accessibility grant for the bundled helper. Correction now buffers a short
+completed fragment and also flushes the last word after an idle pause, avoiding
+the race where fast typing cancelled every preceding word. The reported
+`ghbdtn rfr ltkf` case is covered without requiring a trailing separator.

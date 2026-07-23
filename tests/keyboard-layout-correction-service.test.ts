@@ -3,7 +3,28 @@ import type { UiohookKeyboardEvent } from 'uiohook-napi'
 import { KeyboardLayoutCorrectionService } from '../src/main/services/keyboard-layout-correction'
 
 describe('KeyboardLayoutCorrectionService', () => {
+  it('corrects the reported phrase after rapid typing without requiring a trailing space', async () => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+    service.prepare()
+    await Promise.resolve()
+    const words = [[34, 35, 48, 32, 20, 49], [19, 33, 19], [38, 20, 37, 33]]
+    for (const [index, word] of words.entries()) {
+      for (const keycode of word) service.observe(event(keycode))
+      if (index < words.length - 1) service.observe(event(57))
+    }
+    await vi.advanceTimersByTimeAsync(500)
+    expect(replaceRecentText).toHaveBeenCalledWith(15, 'привет как дела')
+    vi.useRealTimers()
+  })
+
   it('replaces a completed high-confidence word without using the clipboard', async () => {
+    vi.useFakeTimers()
     const replaceRecentText = vi.fn(async () => undefined)
     const service = new KeyboardLayoutCorrectionService(
       { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
@@ -11,7 +32,9 @@ describe('KeyboardLayoutCorrectionService', () => {
       99
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.waitFor(() => expect(replaceRecentText).toHaveBeenCalledWith(7, 'привет '))
+    await vi.advanceTimersByTimeAsync(180)
+    expect(replaceRecentText).toHaveBeenCalledWith(7, 'привет ')
+    vi.useRealTimers()
   })
 
   it('fails closed for protected or unknown text fields', async () => {
@@ -27,6 +50,7 @@ describe('KeyboardLayoutCorrectionService', () => {
   })
 
   it('does not replace after the user continues typing', async () => {
+    vi.useFakeTimers()
     let resolveLayout: (layout: 'en') => void = () => undefined
     const layout = new Promise<'en'>((resolve) => { resolveLayout = resolve })
     const replaceRecentText = vi.fn(async () => undefined)
@@ -37,8 +61,9 @@ describe('KeyboardLayoutCorrectionService', () => {
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57, 30]) service.observe(event(keycode))
     resolveLayout('en')
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await vi.advanceTimersByTimeAsync(180)
     expect(replaceRecentText).not.toHaveBeenCalled()
+    vi.useRealTimers()
   })
 })
 
