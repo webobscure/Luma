@@ -1220,6 +1220,7 @@ function registerSecondaryShortcuts(nextPreferences: AppPreferences): void {
     },
     'editor.open': () => showWindow('editor'),
     'history.open': () => showWindow('history'),
+    'keyboard.switch-layout': requestKeyboardLayoutSwitch,
     'dictation.cancel': () => cancelActiveDictation('shortcut'),
     'insertion.repeat': () => {
       void repeatLastInsertion().catch((error) => {
@@ -1247,6 +1248,35 @@ function registerSecondaryShortcuts(nextPreferences: AppPreferences): void {
         console.warn(`Template shortcut failed: ${template.id}`, error)
       })
     })
+  }
+}
+
+function requestKeyboardLayoutSwitch(): void {
+  void switchKeyboardLayoutFromShortcut().catch((error) => {
+    console.warn(
+      'Could not switch the keyboard layout',
+      error instanceof Error ? error.name : 'UnknownError'
+    )
+  })
+}
+
+async function switchKeyboardLayoutFromShortcut(): Promise<void> {
+  const accelerator = preferences.shortcutBindings['keyboard.switch-layout']?.trim()
+  // If the user chose the same chord as the macOS input-source shortcut,
+  // release our registration while emitting it to avoid calling ourselves.
+  if (accelerator) globalShortcut.unregister(accelerator)
+  try {
+    await platformTextInput.switchKeyboardLayout()
+  } finally {
+    await new Promise<void>((resolve) => setTimeout(resolve, 80))
+    if (
+      accelerator &&
+      !isQuitting &&
+      !hotkeyCaptureActive &&
+      preferences.shortcutBindings['keyboard.switch-layout']?.trim() === accelerator
+    ) {
+      registerOptionalShortcut(accelerator, requestKeyboardLayoutSwitch)
+    }
   }
 }
 

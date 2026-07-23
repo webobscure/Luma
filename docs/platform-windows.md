@@ -18,6 +18,9 @@ Keyboard mode resolves the foreground thread layout with `GetKeyboardLayout`,
 checks the focused UI Automation element's password flag, and replaces only a
 completed high-confidence word with bounded Backspace and Unicode `SendInput`
 events. If the protected-field status is unavailable, correction is skipped.
+The configurable `keyboard.switch-layout` shortcut requests the next input
+language for the foreground window with `WM_INPUTLANGCHANGEREQUEST`; it does not
+modify the system-wide list of installed layouts.
 
 Microphone permission is managed by Windows privacy settings. Distribution
 builds use per-user NSIS and portable x64 targets. Production releases should be

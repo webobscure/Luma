@@ -27,6 +27,13 @@ clipboard transaction: the recent fragment remains selected until paste,
 clipboard ownership is checked, every prior format is restored after the target
 settles, and a newer user/Punto mutation is never overwritten.
 
+The configurable `keyboard.switch-layout` action invokes the enabled macOS
+“next input source” or “previous input source” symbolic shortcut. Cure Voicer
+temporarily releases its own registration before emitting the system chord, so
+the user may assign the same familiar combination without creating a recursive
+shortcut. If both macOS input-source shortcuts are disabled, the action fails
+without changing preferences or input state.
+
 Build both helpers with `npm run build:macos-asr`. The build script accepts
 `CURE_VOICER_MACOS_SDK=/path/to/MacOSX.sdk` and retries versioned Command Line
 Tools SDKs when the default compiler/SDK pair is mismatched. Packaged builds put

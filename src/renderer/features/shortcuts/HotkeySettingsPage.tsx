@@ -6,6 +6,7 @@ const actions = [
   ['selection.transform', 'Обработать выделенный текст', 'Process selected text'],
   ['editor.open', 'Открыть редактор', 'Open editor'],
   ['history.open', 'Открыть историю', 'Open history'],
+  ['keyboard.switch-layout', 'Переключить раскладку', 'Switch keyboard layout'],
   ['dictation.cancel', 'Отменить операцию', 'Cancel operation'],
   ['insertion.repeat', 'Повторить последнюю вставку', 'Repeat last insertion'],
   ['dictation.preset', 'Диктовка с выбранным пресетом', 'Dictate with selected preset']
@@ -36,7 +37,7 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
       {actions.map(([id, ru, en]) => (
         <label className="command-setting-card" key={id}>
           <div className="command-setting-copy"><strong>{tr(ru, en)}</strong><span>{id}</span></div>
-          <input value={bindings[id] ?? ''} onChange={(event) => setBindings({ ...bindings, [id]: event.target.value })} onBlur={(event) => void save(id, event.target.value)} placeholder="CommandOrControl+Shift+…" />
+          <input value={bindings[id] ?? ''} onChange={(event) => setBindings({ ...bindings, [id]: event.target.value })} onBlur={(event) => void save(id, event.target.value)} placeholder={id === 'keyboard.switch-layout' ? 'Alt+Space' : 'CommandOrControl+Shift+…'} />
         </label>
       ))}
       <p className="inline-message" role="status">{status}</p>

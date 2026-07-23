@@ -12,6 +12,10 @@ import {
   canUseKeyboardInsertion,
   canUsePasteShortcut
 } from '../../platform/input-capabilities'
+import {
+  createMacInputSourceSwitchScript,
+  parseMacInputSourceShortcut
+} from '../../platform/macos/input-source-shortcut'
 
 const execFileAsync = promisify(execFile)
 
@@ -137,6 +141,43 @@ export class PlatformTextInputService implements PlatformTextInputPort {
     }
     if (process.platform === 'win32') return getWindowsKeyboardLayout()
     return 'unknown'
+  }
+
+  async switchKeyboardLayout(): Promise<void> {
+    if (process.platform === 'darwin') {
+      const { stdout } = await execFileAsync(
+        '/usr/bin/defaults',
+        ['read', 'com.apple.symbolichotkeys', 'AppleSymbolicHotKeys'],
+        { timeout: 3_000 }
+      )
+      const shortcut = parseMacInputSourceShortcut(stdout)
+      if (!shortcut) {
+        throw new Error('Enable the previous or next input source shortcut in macOS settings')
+      }
+      await execFileAsync(
+        '/usr/bin/osascript',
+        ['-e', createMacInputSourceSwitchScript(shortcut)],
+        { timeout: 3_000 }
+      )
+      return
+    }
+    if (process.platform === 'win32') {
+      await execFileAsync(
+        'powershell.exe',
+        [
+          '-NoLogo',
+          '-NoProfile',
+          '-NonInteractive',
+          '-WindowStyle',
+          'Hidden',
+          '-Command',
+          "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class CureVoicerLayout { [DllImport(\"user32.dll\")] static extern IntPtr GetForegroundWindow(); [DllImport(\"user32.dll\")] static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam); public static void Next() { IntPtr window=GetForegroundWindow(); if(window==IntPtr.Zero || !PostMessage(window, 0x0050, IntPtr.Zero, new IntPtr(1))) throw new System.ComponentModel.Win32Exception(); } }'; [CureVoicerLayout]::Next()"
+        ],
+        { windowsHide: true, timeout: 3_000 }
+      )
+      return
+    }
+    throw new Error('Keyboard layout switching is unsupported on this platform')
   }
 
   async replaceRecentText(characterCount: number, replacement: string): Promise<void> {

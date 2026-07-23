@@ -187,6 +187,7 @@ Status: **completed on 2026-07-23**
 - [x] Add selected-text acquisition/replacement with safe clipboard rollback and a
       global transformation shortcut.
 - [x] Replace secondary shortcut globals with action IDs and persisted preset bindings.
+- [x] Add a persisted cross-platform action for switching the active keyboard layout.
 - [x] Add command false-positive, confirmation, shortcut-conflict and selection
       failure tests.
 

@@ -8,6 +8,7 @@ The application currently provides:
 
 - a secure Electron shell with an isolated preload API;
 - tray/menu-bar operation and a global recording shortcut;
+- a configurable global shortcut for switching the active keyboard layout;
 - a focus-safe, always-on-top Siri-style voice orb that reacts to microphone level;
 - a draggable voice orb with saved custom position and left/center/right presets;
 - microphone capture with a live level meter;
@@ -109,6 +110,8 @@ fields that the platform reports as protected.
 On macOS, global hotkeys and external insertion require **System Settings →
 Privacy & Security → Accessibility** access for Cure Voicer. Direct insertion
 uses a signed Swift helper and does not depend on the current keyboard layout.
+The layout-switch action follows the enabled macOS “next/previous input source”
+system shortcut and can be assigned its own chord under **Keyboard shortcuts**.
 
 The orb can be moved by holding the left mouse button over it. Presets are
 available under **Settings → Dictation**; a manually dragged position is saved
