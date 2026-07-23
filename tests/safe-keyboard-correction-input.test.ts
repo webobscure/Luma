@@ -1,80 +1,58 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ClipboardTransactionManager } from '../src/modules/clipboard/clipboard-transaction'
-import type { ClipboardPort, ClipboardSnapshot } from '../src/modules/clipboard/types'
 import { SafeKeyboardCorrectionInput } from '../src/main/services/safe-keyboard-correction-input'
 
+const keystrokes = [
+  { keycode: 35, shiftKey: false },
+  { keycode: 18, shiftKey: false }
+]
+
 describe('SafeKeyboardCorrectionInput', () => {
-  it('selects before pasting and restores all clipboard formats on macOS', async () => {
-    const previous = snapshot({ 'text/plain': 'old', 'text/html': '<b>old</b>' })
-    const clipboard = new MemoryClipboard(previous)
+  it('switches layout and replays physical keys without selection or clipboard on macOS', async () => {
     const calls: string[] = []
     const input = new SafeKeyboardCorrectionInput(
       {
         getActiveKeyboardLayout: async () => 'en',
+        ensureKeyboardLayout: async (layout) => {
+          calls.push(`layout:${layout}`)
+        },
         replaceRecentText: async () => {
-          calls.push('direct')
+          calls.push('unicode')
         },
-        selectRecentText: async (count) => {
-          calls.push(`select:${count}`)
-        },
-        pasteShortcut: async () => {
-          calls.push(`paste:${await clipboard.readText()}`)
+        replaceRecentTextWithKeystrokes: async (count, strokes) => {
+          calls.push(`physical:${count}:${strokes.length}`)
         }
       },
-      new ClipboardTransactionManager(clipboard, { wait: async () => undefined }),
+      async (operation) => {
+        calls.push('suspend')
+        const result = await operation()
+        calls.push('resume')
+        return result
+      },
       'darwin'
     )
 
-    await input.replaceRecentText(7, 'привет ')
+    await input.replaceRecentText(2, 'ру', { targetLayout: 'ru', keystrokes })
 
-    expect(calls).toEqual(['select:7', 'paste:привет '])
-    expect(clipboard.current).toEqual(previous)
+    expect(calls).toEqual(['suspend', 'layout:ru', 'physical:2:2', 'resume'])
   })
 
-  it('keeps direct Unicode replacement on Windows', async () => {
+  it('leaves the target layout active and uses direct Unicode replacement on Windows', async () => {
+    const ensureKeyboardLayout = vi.fn(async () => undefined)
     const replaceRecentText = vi.fn(async () => undefined)
-    const clipboard = new MemoryClipboard(snapshot({ 'text/plain': 'old' }))
     const input = new SafeKeyboardCorrectionInput(
       {
         getActiveKeyboardLayout: async () => 'ru',
+        ensureKeyboardLayout,
         replaceRecentText,
-        selectRecentText: async () => undefined,
-        pasteShortcut: async () => undefined
+        replaceRecentTextWithKeystrokes: async () => undefined
       },
-      new ClipboardTransactionManager(clipboard),
+      async (operation) => operation(),
       'win32'
     )
 
-    await input.replaceRecentText(6, 'hello ')
-    expect(replaceRecentText).toHaveBeenCalledWith(6, 'hello ')
+    await input.replaceRecentText(2, 'he', { targetLayout: 'en', keystrokes })
+
+    expect(ensureKeyboardLayout).toHaveBeenCalledWith('en')
+    expect(replaceRecentText).toHaveBeenCalledWith(2, 'he')
   })
 })
-
-class MemoryClipboard implements ClipboardPort {
-  constructor(public current: ClipboardSnapshot) {}
-  async readSnapshot(): Promise<ClipboardSnapshot> {
-    return structuredClone(this.current)
-  }
-  async writeSnapshot(value: ClipboardSnapshot): Promise<void> {
-    this.current = structuredClone(value)
-  }
-  async writeText(text: string): Promise<void> {
-    this.current = snapshot({ 'text/plain': text })
-  }
-  async readText(): Promise<string> {
-    const entry = this.current.formats.find((value) => value.format === 'text/plain')
-    return entry ? new TextDecoder().decode(entry.data) : ''
-  }
-  async clear(): Promise<void> {
-    this.current = { formats: [] }
-  }
-}
-
-function snapshot(entries: Record<string, string>): ClipboardSnapshot {
-  return {
-    formats: Object.entries(entries).map(([format, value]) => ({
-      format,
-      data: new TextEncoder().encode(value)
-    }))
-  }
-}

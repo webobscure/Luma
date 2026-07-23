@@ -23,7 +23,16 @@ interface BufferedWord {
 
 export interface KeyboardCorrectionInput {
   getActiveKeyboardLayout(): Promise<SupportedKeyboardLayout | 'unknown'>
-  replaceRecentText(characterCount: number, replacement: string): Promise<void>
+  replaceRecentText(
+    characterCount: number,
+    replacement: string,
+    context: KeyboardCorrectionReplacementContext
+  ): Promise<void>
+}
+
+export interface KeyboardCorrectionReplacementContext {
+  targetLayout: SupportedKeyboardLayout
+  keystrokes: PhysicalKeyStroke[]
 }
 
 export class KeyboardLayoutCorrectionService {
@@ -170,28 +179,45 @@ export class KeyboardLayoutCorrectionService {
       ...this.words,
       ...(this.strokes.length > 0 ? [{ strokes: this.strokes, separator: '' }] : [])
     ]
-    let changed = false
-    const replacement = bufferedWords.map((word) => {
-      const correction = findLayoutCorrection(word.strokes, layout)
-      if (correction) changed = true
-      return `${correction?.replacement ?? wordForLayout(word.strokes, layout)}${word.separator}`
-    }).join('')
+    const corrections = bufferedWords.map((word) =>
+      findLayoutCorrection(word.strokes, layout, {
+        allowSingleLetter: word.separator.length > 0
+      })
+    )
+    const allWordsNeedCorrection = corrections.every((correction) => correction !== null)
+    const replacement = bufferedWords.map((word, index) =>
+      `${corrections[index]?.replacement ?? wordForLayout(word.strokes, layout)}${word.separator}`
+    ).join('')
     const characterCount = bufferedWords.reduce(
       (total, word) => total + word.strokes.length + word.separator.length,
       0
     )
-    if (!changed || characterCount < 1 || generation !== this.generation) {
+    if (!allWordsNeedCorrection || characterCount < 1 || generation !== this.generation) {
       if (generation === this.generation) this.reset()
       return
     }
     this.replacing = true
     try {
-      await this.input.replaceRecentText(characterCount, replacement)
+      const targetLayout: SupportedKeyboardLayout = layout === 'en' ? 'ru' : 'en'
+      await this.input.replaceRecentText(characterCount, replacement, {
+        targetLayout,
+        keystrokes: bufferedWords.flatMap((word) => [
+          ...word.strokes,
+          ...separatorKeystrokes(word.separator)
+        ])
+      })
       this.reset()
     } finally {
       this.replacing = false
     }
   }
+}
+
+function separatorKeystrokes(separator: string): PhysicalKeyStroke[] {
+  if (separator === ' ') return [{ keycode: SPACE_KEY, shiftKey: false }]
+  if (separator === '\n') return [{ keycode: ENTER_KEY, shiftKey: false }]
+  if (separator === '\t') return [{ keycode: TAB_KEY, shiftKey: false }]
+  return []
 }
 
 function separatorFor(keycode: number): string | null {

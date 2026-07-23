@@ -21,11 +21,10 @@ The probe reports only application identity, PID, focused-window title and the
 secure-field boolean; it does not read field contents. Window titles are used
 for in-memory integration matching and are not included in diagnostics or logs.
 
-Windows can replace a wrongly laid-out word with direct Unicode input. On macOS,
-reliable Unicode replacement across the active layout uses the shared serialized
-clipboard transaction: the recent fragment remains selected until paste,
-clipboard ownership is checked, every prior format is restored after the target
-settles, and a newer user/Punto mutation is never overwritten.
+Keyboard correction first activates the detected Russian or English input
+source, removes the bounded recent fragment with Backspace, and replays its
+physical keys through System Events. It does not select text or touch the
+clipboard, and the corrected layout remains active for subsequent typing.
 
 The configurable `keyboard.switch-layout` action invokes the enabled macOS
 “next input source” or “previous input source” symbolic shortcut. Cure Voicer

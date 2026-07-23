@@ -116,11 +116,13 @@ const {
   voiceCommands,
   recording: recordingService,
   smartCorrection: smartCorrectionService,
-  input: platformTextInput,
-  clipboardTransactions
+  input: platformTextInput
 } = applicationServices
 const keyboardLayoutCorrection = new KeyboardLayoutCorrectionService(
-  new SafeKeyboardCorrectionInput(platformTextInput, clipboardTransactions),
+  new SafeKeyboardCorrectionInput(
+    platformTextInput,
+    withKeyboardLayoutShortcutSuspended
+  ),
   activeApplications,
   process.pid,
   (error) => {
@@ -1261,12 +1263,18 @@ function requestKeyboardLayoutSwitch(): void {
 }
 
 async function switchKeyboardLayoutFromShortcut(): Promise<void> {
+  await withKeyboardLayoutShortcutSuspended(() => platformTextInput.switchKeyboardLayout())
+}
+
+async function withKeyboardLayoutShortcutSuspended<Result>(
+  operation: () => Promise<Result>
+): Promise<Result> {
   const accelerator = preferences.shortcutBindings['keyboard.switch-layout']?.trim()
   // If the user chose the same chord as the macOS input-source shortcut,
   // release our registration while emitting it to avoid calling ourselves.
   if (accelerator) globalShortcut.unregister(accelerator)
   try {
-    await platformTextInput.switchKeyboardLayout()
+    return await operation()
   } finally {
     await new Promise<void>((resolve) => setTimeout(resolve, 80))
     if (

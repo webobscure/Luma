@@ -331,9 +331,8 @@ the default path rather than attempting to tune timing around it.
 
 Decision: expose dictation-only, combined, and keyboard-only modes in onboarding
 and General settings. Existing profiles migrate to dictation-only. Keyboard
-correction is opt-in, local and high-confidence only. Windows uses native
-Unicode input; macOS uses the existing safe clipboard transaction because
-layout-independent Unicode event injection is not reliable in every target.
+correction is opt-in, local and high-confidence only. It switches to the detected
+target layout and performs bounded direct key replacement without the clipboard.
 
 Reason: global keyboard observation must never be enabled by a migration or an
 unrelated dictation setting. A single capability policy now controls microphone
@@ -347,10 +346,10 @@ Accessibility grant for the bundled helper. Focused-field inspection first uses
 the already authorized parent Electron process and rejects unknown or secure
 contexts. Correction buffers a short completed fragment and also flushes the
 last word after an idle pause, avoiding the race where fast typing cancelled
-every preceding word. Replacement selects before pasting, is serialized with
-all other clipboard operations and conditionally restores the previous formats.
-The reported `ghbdtn rfr ltkf` case is covered with and without a trailing
-separator.
+every preceding word. It then switches to the target layout, uses Backspace and
+replays the physical keystrokes without selection or clipboard access, leaving
+the corrected layout active. The reported `ghbdtn rfr ltkf` and
+`C dsltktybtv ntrcnf` cases have regression coverage.
 
 ### 2026-07-23 — missing-microphone handling
 

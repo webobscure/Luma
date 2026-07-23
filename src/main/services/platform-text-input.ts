@@ -5,7 +5,10 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import type { PlatformTextInputPort } from '../../modules/insertion/ports'
 import type { ActiveApplicationContext } from '../../shared/types/insertion'
-import type { SupportedKeyboardLayout } from '../../modules/keyboard-layout/layout-correction'
+import type {
+  PhysicalKeyStroke,
+  SupportedKeyboardLayout
+} from '../../modules/keyboard-layout/layout-correction'
 import { MACOS_PASTE_SCRIPT } from '../../shared/platform-shortcuts'
 import {
   canUseAccessibilityInsertion,
@@ -159,6 +162,7 @@ export class PlatformTextInputService implements PlatformTextInputPort {
         ['-e', createMacInputSourceSwitchScript(shortcut)],
         { timeout: 3_000 }
       )
+      await wait(120)
       return
     }
     if (process.platform === 'win32') {
@@ -175,9 +179,20 @@ export class PlatformTextInputService implements PlatformTextInputPort {
         ],
         { windowsHide: true, timeout: 3_000 }
       )
+      await wait(120)
       return
     }
     throw new Error('Keyboard layout switching is unsupported on this platform')
+  }
+
+  async ensureKeyboardLayout(target: SupportedKeyboardLayout): Promise<void> {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if ((await this.getActiveKeyboardLayout()) === target) return
+      await this.switchKeyboardLayout()
+    }
+    if ((await this.getActiveKeyboardLayout()) !== target) {
+      throw new Error(`Could not activate the ${target} keyboard layout`)
+    }
   }
 
   async replaceRecentText(characterCount: number, replacement: string): Promise<void> {
@@ -185,7 +200,7 @@ export class PlatformTextInputService implements PlatformTextInputPort {
       throw new Error('Invalid replacement length')
     }
     if (process.platform === 'darwin') {
-      throw new Error('macOS keyboard correction requires a safe clipboard transaction')
+      throw new Error('macOS keyboard correction requires physical keystrokes')
     }
     if (process.platform === 'win32') {
       await runWindowsTextReplacement(characterCount, replacement)
@@ -194,23 +209,60 @@ export class PlatformTextInputService implements PlatformTextInputPort {
     throw new Error('Keyboard layout correction is unsupported on this platform')
   }
 
-  async selectRecentText(characterCount: number): Promise<void> {
-    if (!Number.isInteger(characterCount) || characterCount < 1 || characterCount > 128) {
-      throw new Error('Invalid selection length')
-    }
+  async replaceRecentTextWithKeystrokes(
+    characterCount: number,
+    keystrokes: readonly PhysicalKeyStroke[]
+  ): Promise<void> {
+    validatePhysicalReplacement(characterCount, keystrokes)
     if (process.platform !== 'darwin') {
-      throw new Error('Recent text selection is unsupported on this platform')
+      throw new Error('Physical keystroke replacement is unsupported on this platform')
     }
+    const typingCommands = keystrokes.map((stroke) => {
+      const virtualKey = macVirtualKeyCodes[stroke.keycode]
+      if (virtualKey === undefined) throw new Error('Unsupported physical key')
+      return `key code ${virtualKey}${stroke.shiftKey ? ' using shift down' : ''}`
+    })
     await execFileAsync(
       '/usr/bin/osascript',
       [
         '-e',
-        'on run argv\nset selectionCount to (item 1 of argv) as integer\ntell application "System Events"\nrepeat selectionCount times\nkey code 123 using shift down\nend repeat\nend tell\nend run',
+        [
+          'on run argv',
+          'set deletionCount to (item 1 of argv) as integer',
+          'tell application "System Events"',
+          'repeat deletionCount times',
+          'key code 51',
+          'end repeat',
+          ...typingCommands,
+          'end tell',
+          'end run'
+        ].join('\n'),
         '--',
         String(characterCount)
       ],
       { timeout: 5_000 }
     )
+  }
+}
+
+const macVirtualKeyCodes: Readonly<Record<number, number>> = {
+  16: 12, 17: 13, 18: 14, 19: 15, 20: 17, 21: 16, 22: 32, 23: 34, 24: 31,
+  25: 35, 30: 0, 31: 1, 32: 2, 33: 3, 34: 5, 35: 4, 36: 38, 37: 40,
+  38: 37, 44: 6, 45: 7, 46: 8, 47: 9, 48: 11, 49: 45, 50: 46,
+  57: 49, 28: 36, 15: 48
+}
+
+function validatePhysicalReplacement(
+  characterCount: number,
+  keystrokes: readonly PhysicalKeyStroke[]
+): void {
+  if (
+    !Number.isInteger(characterCount) ||
+    characterCount < 1 ||
+    characterCount > 128 ||
+    keystrokes.length !== characterCount
+  ) {
+    throw new Error('Invalid physical replacement')
   }
 }
 
@@ -320,6 +372,10 @@ async function fileExists(filePath: string): Promise<boolean> {
     () => true,
     () => false
   )
+}
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds))
 }
 
 function throwIfAborted(signal?: AbortSignal): void {

@@ -10,6 +10,10 @@ export interface LayoutCorrection {
   replacement: string
 }
 
+export interface LayoutCorrectionOptions {
+  allowSingleLetter?: boolean
+}
+
 const physicalLetters: Readonly<Record<number, readonly [string, string]>> = {
   16: ['q', 'й'], 17: ['w', 'ц'], 18: ['e', 'у'], 19: ['r', 'к'], 20: ['t', 'е'],
   21: ['y', 'н'], 22: ['u', 'г'], 23: ['i', 'ш'], 24: ['o', 'щ'], 25: ['p', 'з'],
@@ -60,9 +64,11 @@ export function wordForLayout(
 
 export function findLayoutCorrection(
   strokes: readonly PhysicalKeyStroke[],
-  activeLayout: SupportedKeyboardLayout
+  activeLayout: SupportedKeyboardLayout,
+  options: LayoutCorrectionOptions = {}
 ): LayoutCorrection | null {
-  if (strokes.length < 2 || strokes.length > 40) return null
+  if (strokes.length < 1 || strokes.length > 40) return null
+  if (strokes.length === 1 && !options.allowSingleLetter) return null
   const otherLayout: SupportedKeyboardLayout = activeLayout === 'en' ? 'ru' : 'en'
   const original = wordForLayout(strokes, activeLayout)
   const replacement = wordForLayout(strokes, otherLayout)
@@ -70,7 +76,11 @@ export function findLayoutCorrection(
   const replacementScore = wordScore(replacement, otherLayout)
   const replacementKnown = dictionaryFor(otherLayout).has(replacement.toLocaleLowerCase(otherLayout))
   const originalKnown = dictionaryFor(activeLayout).has(original.toLocaleLowerCase(activeLayout))
-  if (originalKnown || (!replacementKnown && replacementScore < originalScore + 5)) return null
+  const minimumAdvantage = strokes.length >= 8 ? 3 : strokes.length >= 5 ? 4 : 6
+  if (
+    originalKnown ||
+    (!replacementKnown && replacementScore < originalScore + minimumAdvantage)
+  ) return null
   return { original, replacement }
 }
 
@@ -78,10 +88,11 @@ function wordScore(word: string, layout: SupportedKeyboardLayout): number {
   const lower = word.toLocaleLowerCase(layout)
   let score = dictionaryFor(layout).has(lower) ? 12 : 0
   for (const ngram of layout === 'en' ? englishNgrams : russianNgrams) {
-    if (lower.includes(ngram)) score += 1
+    if (lower.includes(ngram)) score += 2
   }
   const vowels = layout === 'en' ? /[aeiouy]/gu : /[аеёиоуыэюя]/gu
   if (vowels.test(lower)) score += 1
+  else if (lower.length >= 4) score -= 2
   return score
 }
 

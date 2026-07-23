@@ -17,7 +17,9 @@ for elevation; that provider fails and the policy falls back to a safe mode.
 Keyboard mode resolves the foreground thread layout with `GetKeyboardLayout`,
 checks the focused UI Automation element's password flag, and replaces only a
 completed high-confidence word with bounded Backspace and Unicode `SendInput`
-events. If the protected-field status is unavailable, correction is skipped.
+events. It first requests the detected target layout for the foreground window
+and leaves that layout active. If the protected-field status is unavailable,
+correction is skipped.
 The configurable `keyboard.switch-layout` shortcut requests the next input
 language for the foreground window with `WM_INPUTLANGCHANGEREQUEST`; it does not
 modify the system-wide list of installed layouts.

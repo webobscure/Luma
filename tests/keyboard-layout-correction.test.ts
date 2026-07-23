@@ -37,14 +37,36 @@ describe('keyboard layout correction', () => {
     expect(findLayoutCorrection(physicalWord('qzxv'), 'en')).toBeNull()
   })
 
+  it('recognizes inflected Russian words typed in the English layout', () => {
+    expect(findLayoutCorrection(physicalWord('dsltktybtv'), 'en')?.replacement)
+      .toBe('выделением')
+    expect(findLayoutCorrection(physicalWord('ntrcnf'), 'en')?.replacement)
+      .toBe('текста')
+  })
+
+  it('can correct a separated one-letter Russian preposition', () => {
+    expect(findLayoutCorrection(physicalWord('c', true), 'en', { allowSingleLetter: true }))
+      .toEqual({ original: 'C', replacement: 'С' })
+  })
+
   it('rewrites the complete phrase ghbdtn rfr ltkf after the idle timeout', async () => {
     vi.useFakeTimers()
-    const replacements: Array<{ count: number; text: string }> = []
+    const replacements: Array<{
+      count: number
+      text: string
+      targetLayout: string
+      keystrokeCount: number
+    }> = []
     const service = new KeyboardLayoutCorrectionService(
       {
         getActiveKeyboardLayout: async () => 'en',
-        replaceRecentText: async (count, text) => {
-          replacements.push({ count, text })
+        replaceRecentText: async (count, text, context) => {
+          replacements.push({
+            count,
+            text,
+            targetLayout: context.targetLayout,
+            keystrokeCount: context.keystrokes.length
+          })
         }
       },
       {
@@ -63,7 +85,42 @@ describe('keyboard layout correction', () => {
     }
     await vi.advanceTimersByTimeAsync(550)
 
-    expect(replacements).toEqual([{ count: 15, text: 'привет как дела' }])
+    expect(replacements).toEqual([{
+      count: 15,
+      text: 'привет как дела',
+      targetLayout: 'ru',
+      keystrokeCount: 15
+    }])
+  })
+
+  it('rewrites C dsltktybtv ntrcnf and keeps the Russian layout as the target', async () => {
+    vi.useFakeTimers()
+    const replacements: Array<{ text: string; targetLayout: string }> = []
+    const service = new KeyboardLayoutCorrectionService(
+      {
+        getActiveKeyboardLayout: async () => 'en',
+        replaceRecentText: async (_count, text, context) => {
+          replacements.push({ text, targetLayout: context.targetLayout })
+        }
+      },
+      {
+        getActiveApplication: async () => ({
+          platform: 'darwin',
+          processId: 200,
+          isSecureField: false,
+          capturedAt: new Date().toISOString()
+        })
+      },
+      100
+    )
+
+    for (const character of 'C dsltktybtv ntrcnf') service.observe(eventFor(character))
+    await vi.advanceTimersByTimeAsync(550)
+
+    expect(replacements).toEqual([{
+      text: 'С выделением текста',
+      targetLayout: 'ru'
+    }])
   })
 })
 
@@ -80,7 +137,8 @@ function physicalWord(value: string, capitalize = false): PhysicalKeyStroke[] {
 }
 
 function eventFor(character: string): UiohookKeyboardEvent {
-  const keycode = character === ' ' ? 57 : keycodes[character]
+  const normalized = character.toLocaleLowerCase('en')
+  const keycode = character === ' ' ? 57 : keycodes[normalized]
   if (!keycode) throw new Error(`Missing test keycode for ${character}`)
   return {
     type: EventType.EVENT_KEY_PRESSED,
@@ -88,7 +146,7 @@ function eventFor(character: string): UiohookKeyboardEvent {
     altKey: false,
     ctrlKey: false,
     metaKey: false,
-    shiftKey: false,
+    shiftKey: character !== normalized,
     keycode
   }
 }

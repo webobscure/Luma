@@ -21,8 +21,9 @@ The application currently provides:
 - three product modes: dictation only, dictation plus keyboard-layout
   correction, or keyboard-layout correction without microphone features;
 - conservative local correction of high-confidence Russian/English layout
-  mistakes such as `Ghbdtn` → `Привет`; Windows uses direct Unicode replacement,
-  while macOS uses a serialized, ownership-checked clipboard transaction.
+  mistakes such as `Ghbdtn` → `Привет`; correction switches to the detected
+  target layout, replays physical keys without the clipboard, and leaves that
+  layout active for continued typing.
 
 Audio and transcription stay on the device. The platform-specific runtime downloads
 the Parakeet model once on the first run and keeps it in its local model cache.

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UiohookKeyboardEvent } from 'uiohook-napi'
 import { KeyboardLayoutCorrectionService } from '../src/main/services/keyboard-layout-correction'
 
@@ -19,8 +19,11 @@ describe('KeyboardLayoutCorrectionService', () => {
       if (index < words.length - 1) service.observe(event(57))
     }
     await vi.advanceTimersByTimeAsync(500)
-    expect(replaceRecentText).toHaveBeenCalledWith(15, 'привет как дела')
-    vi.useRealTimers()
+    expect(replaceRecentText).toHaveBeenCalledWith(
+      15,
+      'привет как дела',
+      expect.objectContaining({ targetLayout: 'ru' })
+    )
   })
 
   it('replaces a completed high-confidence word without using the clipboard', async () => {
@@ -33,11 +36,15 @@ describe('KeyboardLayoutCorrectionService', () => {
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
     await vi.advanceTimersByTimeAsync(180)
-    expect(replaceRecentText).toHaveBeenCalledWith(7, 'привет ')
-    vi.useRealTimers()
+    expect(replaceRecentText).toHaveBeenCalledWith(
+      7,
+      'привет ',
+      expect.objectContaining({ targetLayout: 'ru' })
+    )
   })
 
   it('fails closed for protected or unknown text fields', async () => {
+    vi.useFakeTimers()
     const replaceRecentText = vi.fn(async () => undefined)
     const service = new KeyboardLayoutCorrectionService(
       { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
@@ -45,7 +52,7 @@ describe('KeyboardLayoutCorrectionService', () => {
       99
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await vi.advanceTimersByTimeAsync(180)
     expect(replaceRecentText).not.toHaveBeenCalled()
   })
 
@@ -63,8 +70,11 @@ describe('KeyboardLayoutCorrectionService', () => {
     resolveLayout('en')
     await vi.advanceTimersByTimeAsync(180)
     expect(replaceRecentText).not.toHaveBeenCalled()
-    vi.useRealTimers()
   })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 function event(keycode: number): UiohookKeyboardEvent {

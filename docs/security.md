@@ -107,12 +107,11 @@ and fallback fact—not payload content.
 - The target application and protected-field status are captured for the
   current buffered fragment. Mouse/application-switch input invalidates that context;
   unknown protection status fails closed and blocked applications are skipped.
-- Windows replacement uses direct Unicode keyboard input. macOS uses a short,
-  serialized clipboard transaction because layout-independent Unicode events
-  are not reliable in every target: it snapshots every format, verifies
-  ownership before paste, and restores only if neither the user nor another
-  clipboard tool has written a newer value. The original fragment is selected,
-  not deleted, before paste so a failed operation does not destroy it.
+- Correction never reads or writes the clipboard. It first activates the
+  detected target layout; macOS then sends bounded Backspace events and replays
+  the captured physical letter/separator keys, while Windows uses bounded
+  Backspace plus Unicode `SendInput`. Key sequences exist only for the current
+  in-memory fragment and are never logged or persisted.
 
 ## Release security status
 
