@@ -1,5 +1,6 @@
 import { _electron as electron, expect, test } from '@playwright/test'
 import { mkdtemp, rm } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -92,9 +93,31 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     await expect(page.locator('#clipboardReactRoot').getByText('Save dictation history')).toBeVisible()
     await page.getByRole('button', { name: 'Diagnostics' }).click()
     await expect(page.locator('#diagnosticsReactRoot').getByText('Version', { exact: true })).toBeVisible()
+
+    await page.locator('#onboarding').evaluate((element) => {
+      ;(element as HTMLElement).hidden = false
+    })
+    await page.locator('#onboarding').getByRole('button', { name: 'Continue' }).click()
+    await page.locator('#onboarding').getByRole('button', { name: 'Continue' }).click()
+    await page.locator('#onboarding').getByRole('button', { name: 'Continue' }).click()
+    const settingsClosed = page.waitForEvent('close')
+    await page.locator('#onboarding').getByRole('button', { name: 'Start using Cure Voicer' }).click()
+    await settingsClosed
+    await expect.poll(() => readOnboardingCompletion(userData)).toBe(true)
   } finally {
     await application.evaluate(({ app }) => app.exit(0)).catch(() => undefined)
     await application.close().catch(() => undefined)
     await rm(userData, { recursive: true, force: true })
   }
 })
+
+function readOnboardingCompletion(userData: string): boolean {
+  const database = new DatabaseSync(path.join(userData, 'cure-voicer.sqlite3'), { readOnly: true })
+  try {
+    const row = database.prepare("SELECT value FROM settings WHERE key = 'preferences'").get() as { value?: string } | undefined
+    if (!row?.value) return false
+    return (JSON.parse(row.value) as { onboardingCompleted?: boolean }).onboardingCompleted === true
+  } finally {
+    database.close()
+  }
+}

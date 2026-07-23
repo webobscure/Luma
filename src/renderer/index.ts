@@ -7,7 +7,7 @@ import type {
   RecordingState,
   SmartCorrectionStatus
 } from '../shared/contracts'
-import { AudioRecorder } from './audio-recorder'
+import { AudioRecorder, normalizeMicrophoneError } from './audio-recorder'
 import { SilenceDetector } from '../modules/dictation/silence-detector'
 import { mountReactFeatures } from './app/bootstrap'
 import { AppearanceController } from './app/appearance'
@@ -45,6 +45,7 @@ let isCapturingHoldKey = false
 let holdKeyCaptureTimer: number | null = null
 let microphonePermissionGranted = false
 let microphonePermissionDenied = false
+let microphoneUnavailable = false
 let preferences: AppPreferences = {
   productMode: 'dictation',
   launchAtLogin: false,
@@ -356,10 +357,6 @@ function showOnboarding(firstRun = false): void {
   onboardingController.show(firstRun)
 }
 
-function renderOnboardingStep(step: number): void {
-  onboardingController.setStep(step)
-}
-
 function renderOnboardingPermissions(): void {
   onboardingController.update({
     platform: appPlatform,
@@ -368,6 +365,8 @@ function renderOnboardingPermissions(): void {
       ? 'granted'
       : microphonePermissionDenied
         ? 'denied'
+        : microphoneUnavailable
+          ? 'unavailable'
         : 'unknown'
   })
 }
@@ -378,15 +377,24 @@ async function requestOnboardingMicrophone(): Promise<boolean> {
     await api?.openSystemSettings('microphone')
     return false
   }
+  microphoneUnavailable = false
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     stream.getTracks().forEach((track) => track.stop())
     microphonePermissionGranted = true
     microphonePermissionDenied = false
+    microphoneUnavailable = false
     await populateMicrophones()
   } catch (error) {
     console.warn('Microphone permission was not granted', error)
-    microphonePermissionDenied = true
+    const name = error instanceof DOMException ? error.name : ''
+    microphoneUnavailable = name === 'NotFoundError' || name === 'OverconstrainedError'
+    microphonePermissionDenied = name === 'NotAllowedError' || name === 'SecurityError'
+    onboardingController.update({
+      permissionMessage: microphoneUnavailable
+        ? i18n.translate('onboarding.microphoneUnavailable')
+        : normalizeMicrophoneError(error, false).message
+    })
   }
   renderOnboardingPermissions()
   return microphonePermissionGranted
@@ -413,37 +421,6 @@ async function requestOnboardingAccessibility(): Promise<void> {
 async function finishOnboarding(): Promise<void> {
   onboardingController.update({ busy: true })
   try {
-    if (productModeHasDictation(preferences.productMode) && !microphonePermissionGranted) {
-      const granted = await requestOnboardingMicrophone()
-      if (!granted) {
-        renderOnboardingStep(2)
-        onboardingController.update({
-          busy: false,
-          permissionMessage: i18n.translate('onboarding.permissionRequiredMicrophone')
-        })
-        return
-      }
-    }
-
-    if (
-      appPlatform === 'darwin' &&
-      (preferences.productMode !== 'dictation' || preferences.activationMode === 'hold')
-    ) {
-      globalInputAvailable = (await api?.getAppInfo())?.globalInputAvailable ?? true
-      if (!globalInputAvailable) {
-        renderOnboardingStep(2)
-        onboardingController.update({
-          busy: false,
-          permissionMessage: i18n.translate(
-            preferences.productMode === 'dictation'
-              ? 'onboarding.permissionRequiredAccessibility'
-              : 'onboarding.permissionRequiredKeyboardAccessibility'
-          )
-        })
-        return
-      }
-    }
-
     if (api) preferences = await api.completeOnboarding()
     else preferences = { ...preferences, onboardingCompleted: true }
     renderPreferences()
@@ -689,6 +666,7 @@ window.addEventListener('focus', () => {
     microphonePermissionDenied = false
     renderOnboardingPermissions()
   }
+  if (microphoneUnavailable) void requestOnboardingMicrophone()
 })
 navigator.mediaDevices?.addEventListener?.('devicechange', () => void populateMicrophones())
 window.addEventListener(

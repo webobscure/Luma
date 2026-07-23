@@ -10,6 +10,7 @@ export const englishMessages = {
   'common.openSettings': 'Settings',
   'common.preparing': 'Preparing',
   'common.ready': 'Ready',
+  'common.retry': 'Retry',
   'common.startRecording': 'Start recording',
   'common.stopRecording': 'Stop',
   'onboarding.progressLabel': 'Setup step',
@@ -53,6 +54,8 @@ export const englishMessages = {
     'Enable Cure Voicer in System Settings, return here, and try again.',
   'onboarding.permissionRequiredMicrophone':
     'Allow microphone access before continuing. Dictation cannot record without it.',
+  'onboarding.microphoneUnavailable':
+    'No microphone is connected. You can finish setup now and connect one later.',
   'onboarding.permissionRequiredAccessibility':
     'Enable Cure Voicer under Accessibility to start dictation by holding a key.',
   'onboarding.permissionRequiredKeyboardAccessibility':
@@ -264,6 +267,7 @@ export const russianMessages: Record<MessageKey, string> = {
   'common.openSettings': 'Настройки',
   'common.preparing': 'Подготовка',
   'common.ready': 'Готово',
+  'common.retry': 'Повторить',
   'common.startRecording': 'Начать запись',
   'common.stopRecording': 'Остановить',
   'onboarding.progressLabel': 'Шаг настройки',
@@ -307,6 +311,8 @@ export const russianMessages: Record<MessageKey, string> = {
     'Включите Cure Voicer в Системных настройках, вернитесь сюда и нажмите ещё раз.',
   'onboarding.permissionRequiredMicrophone':
     'Разрешите доступ к микрофону — без него диктовка не сможет начать запись.',
+  'onboarding.microphoneUnavailable':
+    'Микрофон не подключён. Можно завершить настройку сейчас и подключить его позже.',
   'onboarding.permissionRequiredAccessibility':
     'Для запуска удержанием включите Cure Voicer в разделе «Универсальный доступ».',
   'onboarding.permissionRequiredKeyboardAccessibility':

@@ -12,7 +12,7 @@ export interface OnboardingSnapshot {
   busy: boolean
   platform: NodeJS.Platform
   globalInputAvailable: boolean
-  microphonePermission: 'unknown' | 'granted' | 'denied'
+  microphonePermission: 'unknown' | 'granted' | 'denied' | 'unavailable'
   holdKeyGlyph: string
   holdKeyLabel: string
   asrStatus: AsrStatus

@@ -161,13 +161,15 @@ function PermissionsStep({
   const keyboardEnabled = snapshot.productMode !== 'dictation'
   const microphoneClass = snapshot.microphonePermission === 'granted'
     ? 'is-granted'
-    : snapshot.microphonePermission === 'denied'
+    : snapshot.microphonePermission === 'denied' || snapshot.microphonePermission === 'unavailable'
       ? 'is-denied'
       : ''
   const microphoneLabel = snapshot.microphonePermission === 'granted'
     ? t('common.allowed')
     : snapshot.microphonePermission === 'denied'
       ? t('common.openSettings')
+      : snapshot.microphonePermission === 'unavailable'
+        ? t('common.retry')
       : t('common.allow')
   const permissionMessage = snapshot.permissionMessage ?? (
     isMac

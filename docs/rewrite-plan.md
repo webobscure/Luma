@@ -352,3 +352,8 @@ Dictation now distinguishes a missing, disconnected, denied or busy microphone
 from a generic recording failure. The settings screen disables recording when
 macOS/Windows exposes no usable input and refreshes automatically after an audio
 device is connected.
+
+Onboarding permissions are no longer a completion trap: users can finish setup
+without a currently connected microphone or Accessibility grant and enable the
+missing capability later from Settings. The final action persists completion
+and closes the first-run window exactly once.
