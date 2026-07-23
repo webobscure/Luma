@@ -1,0 +1,53 @@
+export interface AcceleratorKeyEvent {
+  code: string
+  altKey: boolean
+  ctrlKey: boolean
+  metaKey: boolean
+  shiftKey: boolean
+}
+
+const namedKeys: Readonly<Record<string, string>> = {
+  Space: 'Space',
+  Enter: 'Enter',
+  Tab: 'Tab',
+  Backquote: '`',
+  Minus: '-',
+  Equal: '=',
+  BracketLeft: '[',
+  BracketRight: ']',
+  Backslash: '\\',
+  Semicolon: ';',
+  Quote: "'",
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+  Home: 'Home',
+  End: 'End',
+  PageUp: 'PageUp',
+  PageDown: 'PageDown',
+  Insert: 'Insert',
+  Delete: 'Delete'
+}
+
+export function acceleratorFromKeyEvent(event: AcceleratorKeyEvent): string | null {
+  const key = acceleratorKey(event.code)
+  if (!key) return null
+  const modifiers: string[] = []
+  if (event.metaKey) modifiers.push('Command')
+  if (event.ctrlKey) modifiers.push('Control')
+  if (event.altKey) modifiers.push('Alt')
+  if (event.shiftKey) modifiers.push('Shift')
+  if (modifiers.length === 0 && !/^F(?:[1-9]|1\d|2[0-4])$/u.test(key)) return null
+  return [...modifiers, key].join('+')
+}
+
+function acceleratorKey(code: string): string | null {
+  if (/^Key[A-Z]$/u.test(code)) return code.slice(3)
+  if (/^Digit\d$/u.test(code)) return code.slice(5)
+  if (/^F(?:[1-9]|1\d|2[0-4])$/u.test(code)) return code
+  return namedKeys[code] ?? null
+}

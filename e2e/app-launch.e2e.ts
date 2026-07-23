@@ -85,6 +85,17 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     await expect(page.locator('#editorReactRoot').getByRole('button', { name: 'Process' })).toBeVisible()
     await page.getByRole('button', { name: 'Keyboard shortcuts' }).click()
     await expect(page.locator('#hotkeysReactRoot').getByText('Process selected text')).toBeVisible()
+    const layoutShortcut = page
+      .locator('#hotkeysReactRoot .command-setting-card')
+      .filter({ hasText: 'Switch keyboard layout' })
+      .locator('input')
+    await layoutShortcut.click()
+    await expect(layoutShortcut).toHaveValue('Press shortcut…')
+    await layoutShortcut.press('Alt+Space')
+    await expect(layoutShortcut).toHaveValue('Alt+Space')
+    await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then(
+      (info) => info.preferences.shortcutBindings['keyboard.switch-layout']
+    ))).toBe('Alt+Space')
     await page.getByRole('button', { name: 'Integrations' }).click()
     await expect(page.locator('#integrationsReactRoot').getByText('Do not insert').first()).toBeVisible()
     await page.getByRole('button', { name: 'Templates' }).click()

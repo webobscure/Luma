@@ -966,6 +966,12 @@ body[data-state='recording'] .level-meter span { background: #ff453a; }
 }
 .command-setting-card textarea { min-height: 58px; resize: vertical; padding: 9px 11px; }
 .command-setting-card > input { min-height: 38px; padding: 0 11px; }
+.command-setting-card > .shortcut-capture-input { cursor: pointer; }
+.command-setting-card > .shortcut-capture-input.is-capturing {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--control));
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, .13);
+}
 .command-setting-card textarea:focus,
 .command-setting-card > input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(10, 132, 255, .13); }
 .command-settings-list > .inline-message { min-height: 18px; margin: 2px 4px; color: var(--secondary); font-size: 11px; }

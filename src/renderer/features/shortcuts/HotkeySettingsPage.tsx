@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DesktopClient } from '../../app/services/desktop-client'
 import { useI18n } from '../../app/i18n/i18n-context'
+import { acceleratorFromKeyEvent } from './accelerator-capture'
 
 const actions = [
   ['selection.transform', 'Обработать выделенный текст', 'Process selected text'],
@@ -17,19 +18,47 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
   const tr = (ru: string, en: string): string => locale === 'ru' ? ru : en
   const [bindings, setBindings] = useState<Record<string, string>>({})
   const [status, setStatus] = useState('')
+  const [capturingId, setCapturingId] = useState<string | null>(null)
+  const captureActive = useRef(false)
   useEffect(() => {
     void client.getPreferences().then((value) => setBindings(value.shortcutBindings))
+    return () => {
+      if (captureActive.current) void client.setHotkeyCapture(false)
+    }
   }, [client])
 
   const save = async (actionId: string, accelerator: string): Promise<void> => {
+    const previous = bindings
     const next = { ...bindings, [actionId]: accelerator.trim() }
     setBindings(next)
     try {
-      await client.updatePreferences({ shortcutBindings: next })
+      const saved = await client.updatePreferences({ shortcutBindings: next })
+      setBindings(saved.shortcutBindings)
       setStatus(tr('Сохранено. Конфликты отображаются в диагностике.', 'Saved. Conflicts are shown in Diagnostics.'))
     } catch (error) {
+      setBindings(previous)
       setStatus(error instanceof Error ? error.message : tr('Сочетание недоступно', 'Shortcut is unavailable'))
     }
+  }
+
+  const beginCapture = async (actionId: string): Promise<void> => {
+    setCapturingId(actionId)
+    setStatus(tr('Нажмите нужную комбинацию. Esc — отменить, Backspace — очистить.', 'Press the shortcut. Esc cancels; Backspace clears.'))
+    captureActive.current = true
+    try {
+      await client.setHotkeyCapture(true)
+    } catch (error) {
+      captureActive.current = false
+      setCapturingId(null)
+      setStatus(error instanceof Error ? error.message : tr('Не удалось начать захват', 'Could not start capture'))
+    }
+  }
+
+  const endCapture = async (): Promise<void> => {
+    setCapturingId(null)
+    if (!captureActive.current) return
+    captureActive.current = false
+    await client.setHotkeyCapture(false)
   }
 
   return (
@@ -37,7 +66,31 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
       {actions.map(([id, ru, en]) => (
         <label className="command-setting-card" key={id}>
           <div className="command-setting-copy"><strong>{tr(ru, en)}</strong><span>{id}</span></div>
-          <input value={bindings[id] ?? ''} onChange={(event) => setBindings({ ...bindings, [id]: event.target.value })} onBlur={(event) => void save(id, event.target.value)} placeholder={id === 'keyboard.switch-layout' ? 'Alt+Space' : 'CommandOrControl+Shift+…'} />
+          <input
+            className={`shortcut-capture-input${capturingId === id ? ' is-capturing' : ''}`}
+            value={capturingId === id ? tr('Нажмите сочетание…', 'Press shortcut…') : bindings[id] ?? ''}
+            readOnly
+            onFocus={() => void beginCapture(id)}
+            onBlur={() => void endCapture()}
+            onKeyDown={(event) => {
+              const input = event.currentTarget
+              if (event.code === 'Escape') {
+                event.preventDefault()
+                input.blur()
+                return
+              }
+              if (event.code === 'Backspace' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                event.preventDefault()
+                void save(id, '').finally(() => input.blur())
+                return
+              }
+              const accelerator = acceleratorFromKeyEvent(event)
+              event.preventDefault()
+              if (!accelerator || event.repeat) return
+              void save(id, accelerator).finally(() => input.blur())
+            }}
+            placeholder={id === 'keyboard.switch-layout' ? 'Alt+Space' : 'CommandOrControl+Shift+…'}
+          />
         </label>
       ))}
       <p className="inline-message" role="status">{status}</p>

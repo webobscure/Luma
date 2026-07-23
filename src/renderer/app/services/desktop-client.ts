@@ -43,6 +43,7 @@ export interface DesktopClient {
   prepareAsr(): Promise<AppInfo['asrStatus']>
   prepareSmartCorrection(): Promise<AppInfo['smartCorrection']>
   updatePreferences(patch: Partial<AppInfo['preferences']>): Promise<AppInfo['preferences']>
+  setHotkeyCapture(active: boolean): Promise<boolean>
   getTemplates(): Promise<TextTemplate[]>
   getClipboardHistory(): Promise<ClipboardHistoryItem[]>
   upsertTemplate(template: Pick<TextTemplate, 'id' | 'name' | 'text' | 'pinned' | 'shortcut'>): Promise<TextTemplate[]>
@@ -152,6 +153,10 @@ export class ElectronDesktopClient implements DesktopClient {
       this.onPreferencesChanged(preferences)
       return preferences
     })
+  }
+
+  setHotkeyCapture(active: boolean): Promise<boolean> {
+    return this.api.setHotkeyCapture(active)
   }
 
   async getTemplates(): Promise<TextTemplate[]> {
