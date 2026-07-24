@@ -7,6 +7,7 @@ import {
   wordForLayout
 } from '../../modules/keyboard-layout/layout-correction'
 import type { ActiveApplicationProvider } from '../../modules/insertion/ports'
+import type { KeyboardCorrectionScope } from '../../shared/contracts'
 
 const BACKSPACE_KEY = 14
 const SPACE_KEY = 57
@@ -19,6 +20,16 @@ const MAX_BUFFERED_CHARACTERS = 120
 interface BufferedWord {
   strokes: PhysicalKeyStroke[]
   separator: string
+}
+
+export interface KeyboardCorrectionApplicationPolicy {
+  scope: KeyboardCorrectionScope
+  applicationIds: readonly string[]
+}
+
+const defaultApplicationPolicy: KeyboardCorrectionApplicationPolicy = {
+  scope: 'all-except',
+  applicationIds: []
 }
 
 export interface KeyboardCorrectionInput {
@@ -73,7 +84,10 @@ export class KeyboardLayoutCorrectionService {
     this.captureEnvironment()
   }
 
-  observe(event: UiohookKeyboardEvent, blockedApplicationIds: readonly string[] = []): void {
+  observe(
+    event: UiohookKeyboardEvent,
+    applicationPolicy: KeyboardCorrectionApplicationPolicy = defaultApplicationPolicy
+  ): void {
     if (this.replacing) return
     if (event.metaKey || event.ctrlKey || event.altKey) {
       this.reset()
@@ -92,7 +106,7 @@ export class KeyboardLayoutCorrectionService {
         this.reset()
         return
       }
-      this.scheduleCorrection(WORD_IDLE_MS, blockedApplicationIds)
+      this.scheduleCorrection(WORD_IDLE_MS, applicationPolicy)
       return
     }
     if (event.keycode === BACKSPACE_KEY) {
@@ -104,7 +118,7 @@ export class KeyboardLayoutCorrectionService {
         if (previousWord) this.strokes = previousWord.strokes
       }
       this.generation += 1
-      if (this.strokes.length > 0) this.scheduleCorrection(WORD_IDLE_MS, blockedApplicationIds)
+      if (this.strokes.length > 0) this.scheduleCorrection(WORD_IDLE_MS, applicationPolicy)
       return
     }
     const separator = separatorFor(event.keycode)
@@ -113,7 +127,7 @@ export class KeyboardLayoutCorrectionService {
       this.words.push({ strokes: this.strokes, separator })
       this.strokes = []
       this.generation += 1
-      this.scheduleCorrection(SEPARATOR_SETTLE_MS, blockedApplicationIds)
+      this.scheduleCorrection(SEPARATOR_SETTLE_MS, applicationPolicy)
       return
     }
     this.reset()
@@ -125,13 +139,21 @@ export class KeyboardLayoutCorrectionService {
     this.correctionTimer = null
   }
 
-  private scheduleCorrection(delay: number, blockedApplicationIds: readonly string[]): void {
+  private scheduleCorrection(
+    delay: number,
+    applicationPolicy: KeyboardCorrectionApplicationPolicy
+  ): void {
     this.cancelScheduledCorrection()
     const generation = this.generation
-    const blocked = new Set(blockedApplicationIds.map((value) => value.toLocaleLowerCase()))
+    const policy: KeyboardCorrectionApplicationPolicy = {
+      scope: applicationPolicy.scope,
+      applicationIds: applicationPolicy.applicationIds
+        .map((value) => value.trim().toLocaleLowerCase())
+        .filter(Boolean)
+    }
     this.correctionTimer = setTimeout(() => {
       this.correctionTimer = null
-      void this.correct(generation, blocked).catch(this.reportFailure)
+      void this.correct(generation, policy).catch(this.reportFailure)
     }, delay)
   }
 
@@ -159,7 +181,7 @@ export class KeyboardLayoutCorrectionService {
 
   private async correct(
     generation: number,
-    blockedApplicationIds: ReadonlySet<string>
+    applicationPolicy: KeyboardCorrectionApplicationPolicy
   ): Promise<void> {
     const contextPromise = this.contextPromise
     const layoutPromise = this.layoutPromise
@@ -170,8 +192,7 @@ export class KeyboardLayoutCorrectionService {
       layout === 'unknown' ||
       context.isSecureField !== false ||
       context.processId === this.ownProcessId ||
-      Boolean(context.applicationId && blockedApplicationIds.has(context.applicationId.toLocaleLowerCase())) ||
-      Boolean(context.executablePath && blockedApplicationIds.has(context.executablePath.toLocaleLowerCase()))
+      !applicationPolicyAllows(context, applicationPolicy)
     ) {
       if (generation === this.generation) this.reset()
       return
@@ -216,6 +237,18 @@ export class KeyboardLayoutCorrectionService {
       this.replacing = false
     }
   }
+}
+
+function applicationPolicyAllows(
+  context: Awaited<ReturnType<ActiveApplicationProvider['getActiveApplication']>>,
+  policy: KeyboardCorrectionApplicationPolicy
+): boolean {
+  const identifiers = [context.applicationId, context.applicationName, context.executablePath]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => value.toLocaleLowerCase())
+  const matches = policy.applicationIds.some((rule) => identifiers.some((identifier) =>
+    identifier === rule || (rule.includes('/') && identifier.startsWith(rule))))
+  return policy.scope === 'only' ? matches : !matches
 }
 
 function separatorKeystrokes(separator: string): PhysicalKeyStroke[] {

@@ -56,6 +56,8 @@ let preferences: AppPreferences = {
   autoPaste: true,
   insertionMode: 'keyboard',
   blockedApplicationIds: [],
+  keyboardCorrectionScope: 'all-except',
+  keyboardCorrectionApplicationIds: [],
   transformationPresetId: 'none',
   shortcutBindings: {
     'selection.transform': 'CommandOrControl+Shift+R',

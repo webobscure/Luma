@@ -187,6 +187,8 @@ Status: **completed on 2026-07-23**
 - [x] Add selected-text acquisition/replacement with safe clipboard rollback and a
       global transformation shortcut.
 - [x] Replace secondary shortcut globals with action IDs and persisted preset bindings.
+- [x] Support a modifier-only `Shift+Option` / `Shift+Alt` layout-switch action
+      through the platform keyboard hook with single-press latching.
 - [x] Add a persisted cross-platform action for switching the active keyboard layout.
 - [x] Add command false-positive, confirmation, shortcut-conflict and selection
       failure tests.
@@ -379,3 +381,15 @@ per-word process startup, AppleScript dispatch and a fixed layout wait—not the
 dictionary scorer—as the visible delay. Windows still uses its platform adapter;
 a persistent Win32 helper is the next platform-specific optimization rather than
 sharing the macOS implementation.
+
+### 2026-07-24 — keyboard correction application scope
+
+Decision: keyboard-layout correction has its own application policy instead of
+reusing dictation insertion exclusions. Users can choose an all-applications
+denylist or an explicit allowlist, matching case-insensitively by application
+name, bundle ID or executable path. Existing profiles migrate to an empty
+denylist. Protected fields and Cure Voicer itself remain unconditionally blocked.
+
+Reason: insertion policy and global keyboard observation are different security
+boundaries. Separate preferences make the behavior understandable and avoid an
+insertion rule unexpectedly enabling or disabling key observation.

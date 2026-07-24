@@ -96,8 +96,42 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then(
       (info) => info.preferences.shortcutBindings['keyboard.switch-layout']
     ))).toBe('Alt+Space')
+    await layoutShortcut.click()
+    await layoutShortcut.evaluate((input) => {
+      input.dispatchEvent(new KeyboardEvent('keydown', {
+        bubbles: true,
+        code: 'ShiftLeft',
+        key: 'Shift',
+        shiftKey: true
+      }))
+      input.dispatchEvent(new KeyboardEvent('keydown', {
+        altKey: true,
+        bubbles: true,
+        code: 'AltLeft',
+        key: 'Alt',
+        shiftKey: true
+      }))
+    })
+    await expect(layoutShortcut).toHaveValue('Shift+Alt')
+    await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then(
+      (info) => info.preferences.shortcutBindings['keyboard.switch-layout']
+    ))).toBe('Shift+Alt')
     await page.getByRole('button', { name: 'Integrations' }).click()
     await expect(page.locator('#integrationsReactRoot').getByText('Do not insert').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Exceptions' }).click()
+    const onlyListed = page.locator('#exceptionsReactRoot').getByRole('radio', { name: /Only in the list/u })
+    await onlyListed.click()
+    await expect(onlyListed).toHaveAttribute('aria-checked', 'true')
+    const applicationInput = page.locator('#exceptionsReactRoot').getByPlaceholder('Application name, bundle ID, or path')
+    await applicationInput.fill('Codex')
+    await applicationInput.press('Enter')
+    await expect(page.locator('#exceptionsReactRoot').getByText('Codex', { exact: true })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then(
+      (info) => ({
+        scope: info.preferences.keyboardCorrectionScope,
+        applications: info.preferences.keyboardCorrectionApplicationIds
+      })
+    ))).toEqual({ scope: 'only', applications: ['Codex'] })
     await page.getByRole('button', { name: 'Templates' }).click()
     await expect(page.locator('#templatesReactRoot').getByPlaceholder('Name')).toBeVisible()
     await page.getByRole('button', { name: 'Clipboard and data' }).click()

@@ -114,6 +114,7 @@ export type RecordingCommand = 'toggle' | 'start' | 'stop'
 export type PermissionSettingsKind = 'microphone' | 'accessibility'
 
 export type ProductMode = 'dictation' | 'dictation-keyboard' | 'keyboard'
+export type KeyboardCorrectionScope = 'all-except' | 'only'
 
 export interface AppPreferences {
   productMode: ProductMode
@@ -125,6 +126,8 @@ export interface AppPreferences {
   autoPaste: boolean
   insertionMode: import('./types/insertion').InsertionMode
   blockedApplicationIds: string[]
+  keyboardCorrectionScope: KeyboardCorrectionScope
+  keyboardCorrectionApplicationIds: string[]
   transformationPresetId: string
   shortcutBindings: Record<string, string>
   voiceCommands: Record<string, { enabled: boolean; phrases: string[] }>

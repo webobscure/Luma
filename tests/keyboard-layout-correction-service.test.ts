@@ -96,6 +96,41 @@ describe('KeyboardLayoutCorrectionService', () => {
     await vi.advanceTimersByTimeAsync(25)
     expect(replaceRecentText).not.toHaveBeenCalled()
   })
+
+  it('applies the configured per-application correction scope', async () => {
+    vi.useFakeTimers()
+    const excludedReplacement = vi.fn(async () => undefined)
+    const allowedReplacement = vi.fn(async () => undefined)
+    const applications = {
+      getActiveApplication: async () => ({
+        platform: 'darwin' as const,
+        applicationName: 'Codex',
+        applicationId: 'com.openai.codex',
+        processId: 42,
+        isSecureField: false,
+        capturedAt: new Date().toISOString()
+      })
+    }
+    const excluded = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText: excludedReplacement },
+      applications,
+      99
+    )
+    const allowed = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText: allowedReplacement },
+      applications,
+      99
+    )
+
+    for (const keycode of [34, 35, 48, 32, 20, 49, 57]) {
+      excluded.observe(event(keycode), { scope: 'all-except', applicationIds: ['Codex'] })
+      allowed.observe(event(keycode), { scope: 'only', applicationIds: ['com.openai.codex'] })
+    }
+    await vi.advanceTimersByTimeAsync(25)
+
+    expect(excludedReplacement).not.toHaveBeenCalled()
+    expect(allowedReplacement).toHaveBeenCalledOnce()
+  })
 })
 
 afterEach(() => {

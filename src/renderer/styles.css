@@ -990,6 +990,17 @@ body[data-state='recording'] .level-meter span { background: #ff453a; }
 .custom-rule-form button, .custom-rule-row button { border: 0; border-radius: 10px; padding: 0 13px; color: white; background: var(--accent); font-weight: 650; }
 .custom-rule-row { display: flex; min-height: 38px; align-items: center; justify-content: space-between; padding: 7px 10px 7px 14px; border-radius: 11px; background: var(--card); font-size: 11px; }
 .custom-rule-row button { min-height: 27px; color: #d13d31; background: rgba(255, 69, 58, .11); }
+.exception-settings { display: grid; gap: 10px; }
+.exception-scope { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.exception-scope button { min-height: 88px; padding: 14px; border: .5px solid var(--separator); border-radius: 15px; color: var(--label); background: var(--card); cursor: pointer; text-align: left; }
+.exception-scope button[aria-checked='true'] { border-color: rgba(0, 122, 255, .55); background: rgba(0, 122, 255, .09); box-shadow: 0 0 0 3px rgba(0, 122, 255, .07); }
+.exception-scope strong, .exception-scope span { display: block; }
+.exception-scope strong { font-size: 12px; }
+.exception-scope span { margin-top: 5px; color: var(--secondary); font-size: 9px; line-height: 1.4; }
+.exception-suggestions { display: flex; flex-wrap: wrap; gap: 6px; }
+.exception-suggestions button { padding: 6px 9px; border: 0; border-radius: 99px; color: var(--accent); background: rgba(0, 122, 255, .09); cursor: pointer; font-size: 9px; }
+.exception-suggestions button:disabled { color: var(--tertiary); cursor: default; background: var(--control); }
+.exception-list { display: grid; gap: 6px; }
 @media (max-width: 900px) { .integration-grid { grid-template-columns: 1fr; } }
 .templates-feature, .clipboard-feature, .template-list, .clipboard-list { display: grid; gap: 10px; }
 .template-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; padding: 14px; border: .5px solid var(--separator); border-radius: 16px; background: var(--card); }

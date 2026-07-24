@@ -20,7 +20,12 @@ const physicalLetters: Readonly<Record<number, readonly [string, string]>> = {
   30: ['a', 'ф'], 31: ['s', 'ы'], 32: ['d', 'в'], 33: ['f', 'а'], 34: ['g', 'п'],
   35: ['h', 'р'], 36: ['j', 'о'], 37: ['k', 'л'], 38: ['l', 'д'], 44: ['z', 'я'],
   45: ['x', 'ч'], 46: ['c', 'с'], 47: ['v', 'м'], 48: ['b', 'и'], 49: ['n', 'т'],
-  50: ['m', 'ь']
+  50: ['m', 'ь'], 39: [';', 'ж'], 40: ["'", 'э'], 41: ['`', 'ё'], 26: ['[', 'х'],
+  27: [']', 'ъ'], 51: [',', 'б'], 52: ['.', 'ю']
+}
+
+const shiftedCharacters: Readonly<Partial<Record<SupportedKeyboardLayout, Readonly<Record<number, string>>>>> = {
+  en: { 39: ':', 40: '"', 41: '~', 26: '{', 27: '}', 51: '<', 52: '>' }
 }
 
 const englishWords = new Set([
@@ -38,7 +43,7 @@ const russianWords = new Set([
   'да', 'давай', 'дела', 'для', 'до', 'добавь', 'его', 'если', 'есть', 'еще', 'и', 'из',
   'или', 'к', 'как', 'клавиатура', 'когда', 'который', 'можем', 'можно', 'мы', 'на', 'надо', 'не',
   'но', 'новый', 'нужно', 'о', 'он', 'она', 'оно', 'от', 'по', 'пока', 'потом', 'почему',
-  'привет', 'приложение', 'с', 'сейчас', 'сделай', 'так', 'текст', 'то', 'только', 'тут', 'ты', 'у',
+  'привет', 'приложение', 'с', 'сейчас', 'сделай', 'собрать', 'так', 'текст', 'то', 'только', 'тут', 'ты', 'у',
   'уже', 'хорошо', 'хочу', 'что', 'чтобы', 'это', 'этот', 'я'
 ])
 
@@ -58,7 +63,8 @@ export function wordForLayout(
     const pair = physicalLetters[stroke.keycode]
     if (!pair) return ''
     const character = pair[index]
-    return stroke.shiftKey ? character.toLocaleUpperCase(layout) : character
+    if (!stroke.shiftKey) return character
+    return shiftedCharacters[layout]?.[stroke.keycode] ?? character.toLocaleUpperCase(layout)
   }).join('')
 }
 

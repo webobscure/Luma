@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { acceleratorFromKeyEvent } from '../src/renderer/features/shortcuts/accelerator-capture'
+import {
+  acceleratorFromKeyEvent,
+  modifierOnlyAcceleratorFromKeyEvent
+} from '../src/renderer/features/shortcuts/accelerator-capture'
 
 describe('shortcut accelerator capture', () => {
   it('captures an Option/Alt plus Space shortcut', () => {
@@ -14,6 +17,16 @@ describe('shortcut accelerator capture', () => {
   it('accepts function keys without a modifier and rejects bare letters', () => {
     expect(acceleratorFromKeyEvent(keyEvent('F8'))).toBe('F8')
     expect(acceleratorFromKeyEvent(keyEvent('KeyR'))).toBeNull()
+  })
+
+  it('captures Shift plus Option without requiring a regular key', () => {
+    expect(modifierOnlyAcceleratorFromKeyEvent(keyEvent('AltLeft', {
+      altKey: true,
+      shiftKey: true
+    }))).toBe('Shift+Alt')
+    expect(modifierOnlyAcceleratorFromKeyEvent(keyEvent('ShiftLeft', {
+      shiftKey: true
+    }))).toBeNull()
   })
 })
 

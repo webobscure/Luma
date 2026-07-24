@@ -24,6 +24,7 @@
     "src/renderer/features/onboarding/onboarding-controller.ts",
     "src/renderer/features/shortcuts/accelerator-capture.ts",
     "src/shared/contracts.ts",
+    "src/shared/modifier-shortcut.ts",
     "src/shared/platform-shortcuts.ts",
     "src/shared/product-mode.ts",
     "src/shared/smart-correction.ts",

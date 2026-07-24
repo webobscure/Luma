@@ -23,7 +23,8 @@ The application currently provides:
 - conservative local correction of high-confidence Russian/English layout
   mistakes such as `Ghbdtn` → `Привет`; correction switches to the detected
   target layout, replays physical keys without the clipboard, and leaves that
-  layout active for continued typing.
+  layout active for continued typing. **Settings → Exceptions** can apply the
+  feature everywhere except a list, or only in explicitly selected apps.
 
 Audio and transcription stay on the device. The platform-specific runtime downloads
 the Parakeet model once on the first run and keeps it in its local model cache.
@@ -75,6 +76,13 @@ Build an unsigned macOS Apple Silicon DMG and ZIP:
 npm run pack:mac
 ```
 
+The artifacts are written to `release/` as
+`Cure-Voicer-<version>-macos-arm64.dmg` and `.zip`. This command rebuilds the
+app icon, tray icons, both Swift helpers and the Electron production bundle.
+An unsigned local build is suitable for testing on the same Mac; distribution
+without Gatekeeper warnings requires the Developer ID and notarization
+credentials described below.
+
 Tagged release builds use `.github/workflows/macos-build.yml` and
 `.github/workflows/windows-build.yml`. Required signing secret names and the
 fail-closed verification steps are documented in
@@ -113,6 +121,8 @@ Privacy & Security → Accessibility** access for Cure Voicer. Direct insertion
 uses a signed Swift helper and does not depend on the current keyboard layout.
 The layout-switch action follows the enabled macOS “next/previous input source”
 system shortcut and can be assigned its own chord under **Keyboard shortcuts**.
+Modifier-only `Shift+Option` (`Shift+Alt` on Windows) is supported through the
+global input hook even though Electron's regular shortcut API does not accept it.
 
 The orb can be moved by holding the left mouse button over it. Presets are
 available under **Settings → Dictation**; a manually dragged position is saved

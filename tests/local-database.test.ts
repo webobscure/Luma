@@ -63,6 +63,8 @@ function preferences(): AppPreferences {
     autoPaste: true,
     insertionMode: 'keyboard',
     blockedApplicationIds: [],
+    keyboardCorrectionScope: 'all-except',
+    keyboardCorrectionApplicationIds: [],
     transformationPresetId: 'none',
     shortcutBindings: {},
     voiceCommands: {},

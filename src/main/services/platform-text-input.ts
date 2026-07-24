@@ -21,6 +21,7 @@ import {
 } from '../../platform/macos/input-source-shortcut'
 import {
   MacInputHelperClient,
+  MacInputHelperRequestError,
   MacInputHelperUnavailableError
 } from './mac-input-helper-client'
 
@@ -258,7 +259,9 @@ export class PlatformTextInputService implements PlatformTextInputPort {
         )
         return
       } catch (error) {
-        if (!(error instanceof MacInputHelperUnavailableError)) throw error
+        const safeFallback = error instanceof MacInputHelperUnavailableError ||
+          (error instanceof MacInputHelperRequestError && error.safeToFallback)
+        if (!safeFallback) throw error
         // Preserve the old path for unsigned development builds or when a
         // helper update has not been built yet.
       }
@@ -296,6 +299,7 @@ const macVirtualKeyCodes: Readonly<Record<number, number>> = {
   16: 12, 17: 13, 18: 14, 19: 15, 20: 17, 21: 16, 22: 32, 23: 34, 24: 31,
   25: 35, 30: 0, 31: 1, 32: 2, 33: 3, 34: 5, 35: 4, 36: 38, 37: 40,
   38: 37, 44: 6, 45: 7, 46: 8, 47: 9, 48: 11, 49: 45, 50: 46,
+  39: 41, 40: 39, 41: 50, 26: 33, 27: 30, 51: 43, 52: 47,
   57: 49, 28: 36, 15: 48
 }
 

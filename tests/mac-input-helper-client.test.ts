@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import {
   MacInputHelperClient,
+  MacInputHelperRequestError,
   MacInputHelperUnavailableError
 } from '../src/main/services/mac-input-helper-client'
 
@@ -49,6 +50,31 @@ describe('MacInputHelperClient', () => {
     await expect(client.getActiveKeyboardLayout()).rejects.toBeInstanceOf(
       MacInputHelperUnavailableError
     )
+    client.dispose()
+  })
+
+  it('marks a preflight Accessibility rejection as safe without hiding its code', async () => {
+    const source = String.raw`
+process.stdout.write('CVINPUT:{"event":"ready"}\n')
+process.stdin.once('data', (chunk) => {
+  const request = JSON.parse(String(chunk))
+  process.stdout.write('CVINPUT:' + JSON.stringify({
+    id: request.id,
+    error: 'Permission missing',
+    errorCode: 'ACCESSIBILITY_PERMISSION_MISSING'
+  }) + '\n')
+})
+`
+    const client = new MacInputHelperClient('unused-in-test', () =>
+      spawn(process.execPath, ['-e', source], { stdio: ['pipe', 'pipe', 'pipe'] }))
+
+    const error = await client.correctRecentText(1, 'ru', [
+      { keycode: 34, shiftKey: false }
+    ]).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(MacInputHelperRequestError)
+    expect((error as MacInputHelperRequestError).code).toBe('ACCESSIBILITY_PERMISSION_MISSING')
+    expect((error as MacInputHelperRequestError).safeToFallback).toBe(true)
     client.dispose()
   })
 })

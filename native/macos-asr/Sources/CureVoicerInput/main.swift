@@ -54,17 +54,40 @@ private struct InputResponse: Encodable {
     let event: String?
     let layout: String?
     let error: String?
+    let errorCode: String?
 
     static func ready() -> InputResponse {
-        InputResponse(id: nil, event: "ready", layout: nil, error: nil)
+        InputResponse(id: nil, event: "ready", layout: nil, error: nil, errorCode: nil)
     }
 
     static func success(id: String, layout: String? = nil) -> InputResponse {
-        InputResponse(id: id, event: nil, layout: layout, error: nil)
+        InputResponse(id: id, event: nil, layout: layout, error: nil, errorCode: nil)
     }
 
     static func failure(id: String?, error: Error) -> InputResponse {
-        InputResponse(id: id, event: nil, layout: nil, error: error.localizedDescription)
+        InputResponse(
+            id: id,
+            event: nil,
+            layout: nil,
+            error: error.localizedDescription,
+            errorCode: inputErrorCode(error)
+        )
+    }
+}
+
+private func inputErrorCode(_ error: Error) -> String {
+    guard let inputError = error as? InputError else { return "UNKNOWN" }
+    switch inputError {
+    case .accessibilityPermissionMissing:
+        return "ACCESSIBILITY_PERMISSION_MISSING"
+    case .keyboardLayoutUnavailable:
+        return "KEYBOARD_LAYOUT_UNAVAILABLE"
+    case .activeApplicationChanged:
+        return "ACTIVE_APPLICATION_CHANGED"
+    case .invalidArguments, .invalidText:
+        return "INVALID_REQUEST"
+    case .focusedElementUnavailable, .accessibilityInsertionFailed:
+        return "INPUT_OPERATION_FAILED"
     }
 }
 
@@ -213,6 +236,16 @@ private func keyboardLayout(for source: TISInputSource) -> String {
     if identifier.localizedCaseInsensitiveContains("Russian") {
         return "ru"
     }
+    if let languagesPointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceLanguages) {
+        let languages = Unmanaged<CFArray>.fromOpaque(languagesPointer)
+            .takeUnretainedValue() as? [String] ?? []
+        if languages.contains(where: { $0.lowercased().hasPrefix("ru") }) {
+            return "ru"
+        }
+        if languages.contains(where: { $0.lowercased().hasPrefix("en") }) {
+            return "en"
+        }
+    }
     if
         identifier.localizedCaseInsensitiveContains("US") ||
         identifier.localizedCaseInsensitiveContains("ABC") ||
@@ -228,21 +261,45 @@ private func ensureKeyboardLayout(_ targetLayout: String) throws {
         throw InputError.invalidArguments
     }
     if currentKeyboardLayout() == targetLayout { return }
-    guard
-        let sources = TISCreateInputSourceList(nil, false)?.takeRetainedValue() as? [TISInputSource],
-        let targetSource = sources.first(where: { keyboardLayout(for: $0) == targetLayout })
-    else {
-        throw InputError.keyboardLayoutUnavailable(targetLayout)
-    }
-    let result = TISSelectInputSource(targetSource)
-    guard result == noErr else {
-        throw InputError.keyboardLayoutUnavailable(targetLayout)
-    }
-    for _ in 0..<30 {
-        if currentKeyboardLayout() == targetLayout { return }
-        usleep(1_000)
+    for targetSource in keyboardInputSources(for: targetLayout) {
+        guard TISSelectInputSource(targetSource) == noErr else { continue }
+        for _ in 0..<60 {
+            if currentKeyboardLayout() == targetLayout { return }
+            usleep(1_000)
+        }
     }
     throw InputError.keyboardLayoutUnavailable(targetLayout)
+}
+
+private func keyboardInputSources(for targetLayout: String) -> [TISInputSource] {
+    var matches: [TISInputSource] = []
+    var identifiers = Set<String>()
+    for includeAllInstalled in [false, true] {
+        guard let sources = TISCreateInputSourceList(nil, includeAllInstalled)?
+            .takeRetainedValue() as? [TISInputSource] else { continue }
+        for source in sources where keyboardLayout(for: source) == targetLayout {
+            let identifier = inputSourceIdentifier(source)
+            if identifiers.insert(identifier).inserted {
+                matches.append(source)
+            }
+        }
+    }
+    let language = targetLayout == "ru" ? "ru" : "en"
+    if let languageSource = TISCopyInputSourceForLanguage(language as CFString)?
+        .takeRetainedValue(), keyboardLayout(for: languageSource) == targetLayout {
+        let identifier = inputSourceIdentifier(languageSource)
+        if identifiers.insert(identifier).inserted {
+            matches.append(languageSource)
+        }
+    }
+    return matches
+}
+
+private func inputSourceIdentifier(_ source: TISInputSource) -> String {
+    guard let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else {
+        return "unknown-\(ObjectIdentifier(source))"
+    }
+    return Unmanaged<CFString>.fromOpaque(pointer).takeUnretainedValue() as String
 }
 
 private func activateApplication(_ processId: Int32) throws {
@@ -376,6 +433,7 @@ private let macVirtualKeyCodes: [Int: CGKeyCode] = [
     16: 12, 17: 13, 18: 14, 19: 15, 20: 17, 21: 16, 22: 32, 23: 34, 24: 31,
     25: 35, 30: 0, 31: 1, 32: 2, 33: 3, 34: 5, 35: 4, 36: 38, 37: 40,
     38: 37, 44: 6, 45: 7, 46: 8, 47: 9, 48: 11, 49: 45, 50: 46,
+    39: 41, 40: 39, 41: 50, 26: 33, 27: 30, 51: 43, 52: 47,
     57: 49, 28: 36, 15: 48
 ]
 

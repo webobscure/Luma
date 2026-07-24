@@ -45,6 +45,29 @@ export function acceleratorFromKeyEvent(event: AcceleratorKeyEvent): string | nu
   return [...modifiers, key].join('+')
 }
 
+export function modifierOnlyAcceleratorFromKeyEvent(
+  event: AcceleratorKeyEvent
+): string | null {
+  if (!modifierCodes.has(event.code)) return null
+  const modifiers: string[] = []
+  if (event.shiftKey) modifiers.push('Shift')
+  if (event.altKey) modifiers.push('Alt')
+  if (event.ctrlKey) modifiers.push('Control')
+  if (event.metaKey) modifiers.push('Command')
+  return modifiers.length >= 2 ? modifiers.join('+') : null
+}
+
+const modifierCodes = new Set([
+  'ShiftLeft',
+  'ShiftRight',
+  'AltLeft',
+  'AltRight',
+  'ControlLeft',
+  'ControlRight',
+  'MetaLeft',
+  'MetaRight'
+])
+
 function acceleratorKey(code: string): string | null {
   if (/^Key[A-Z]$/u.test(code)) return code.slice(3)
   if (/^Digit\d$/u.test(code)) return code.slice(5)

@@ -12,6 +12,7 @@ import { EditorPage } from '../features/editor/EditorPage'
 import { CommandSettingsPage } from '../features/commands/CommandSettingsPage'
 import { HotkeySettingsPage } from '../features/shortcuts/HotkeySettingsPage'
 import { IntegrationSettingsPage } from '../features/integrations/IntegrationSettingsPage'
+import { KeyboardCorrectionExceptionsPage } from '../features/integrations/KeyboardCorrectionExceptionsPage'
 import { TemplatesPage } from '../features/templates/TemplatesPage'
 import { ClipboardSettingsPage } from '../features/clipboard/ClipboardSettingsPage'
 import { DiagnosticsPage } from '../features/diagnostics/DiagnosticsPage'
@@ -34,6 +35,7 @@ const paneMeta: ReadonlyArray<{
   { id: 'commands', symbol: '♩', title: 'shell.commands', subtitle: 'shell.commandsSubtitle' },
   { id: 'hotkeys', symbol: '⌨', title: 'shell.hotkeys', subtitle: 'shell.hotkeysSubtitle' },
   { id: 'integrations', symbol: '✥', title: 'shell.integrations', subtitle: 'shell.integrationsSubtitle' },
+  { id: 'exceptions', symbol: '⊘', title: 'shell.exceptions', subtitle: 'shell.exceptionsSubtitle' },
   { id: 'templates', symbol: '▧', title: 'shell.templates', subtitle: 'shell.templatesSubtitle' },
   { id: 'clipboard', symbol: '▣', title: 'shell.clipboard', subtitle: 'shell.clipboardSubtitle' },
   { id: 'diagnostics', symbol: '⌑', title: 'shell.diagnostics', subtitle: 'shell.diagnosticsSubtitle' }
@@ -74,6 +76,7 @@ export function SettingsShell({
         <SettingsPane id="commands" active={snapshot.activePane}><CommandSettingsPage client={client} /></SettingsPane>
         <SettingsPane id="hotkeys" active={snapshot.activePane}><HotkeySettingsPage client={client} /></SettingsPane>
         <SettingsPane id="integrations" active={snapshot.activePane}><IntegrationSettingsPage client={client} /></SettingsPane>
+        <SettingsPane id="exceptions" active={snapshot.activePane}><KeyboardCorrectionExceptionsPage client={client} /></SettingsPane>
         <SettingsPane id="templates" active={snapshot.activePane}><TemplatesPage client={client} /></SettingsPane>
         <SettingsPane id="clipboard" active={snapshot.activePane}><ClipboardSettingsPage client={client} /></SettingsPane>
         <SettingsPane id="diagnostics" active={snapshot.activePane}><DiagnosticsPage client={client} /></SettingsPane>

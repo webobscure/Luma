@@ -33,6 +33,13 @@ the Electron main process, requests have timeouts, and no typed text is written
 to logs. The former one-shot System Events path remains a compatibility fallback
 for an outdated or unavailable helper.
 
+The helper reports typed error codes. Compatibility fallback is allowed only
+when the helper did not start or rejects Accessibility/layout selection before
+posting an event. Timeouts, target-process changes and failures that could occur
+after deletion begins never retry, preventing double deletion. Users can scope
+keyboard correction from **Settings → Exceptions** by application name, bundle
+ID or executable path; protected fields remain excluded regardless of scope.
+
 The correction decision runs immediately after a separator with a 25 ms
 settling window. The 500 ms unfinished-word window remains deliberately longer
 so ordinary pauses inside a word do not cause partial replacements. Language
@@ -45,6 +52,13 @@ temporarily releases its own registration before emitting the system chord, so
 the user may assign the same familiar combination without creating a recursive
 shortcut. If both macOS input-source shortcuts are disabled, the action fails
 without changing preferences or input state.
+
+`Shift+Option` is a modifier-only shortcut and therefore cannot be registered
+with Electron `globalShortcut`. It is captured and executed by the same bounded
+global keyboard hook used for hold-to-talk and keyboard correction, with a latch
+that permits only one layout change per press. Accessibility permission is
+required. Synthetic layout-switch events are ignored while the system chord is
+being emitted, preventing recursion.
 
 Build both helpers with `npm run build:macos-asr`. The build script accepts
 `CURE_VOICER_MACOS_SDK=/path/to/MacOSX.sdk` and retries versioned Command Line

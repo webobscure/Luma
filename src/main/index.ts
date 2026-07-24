@@ -73,6 +73,10 @@ import {
   productModeHasDictation,
   productModeHasKeyboardCorrection
 } from '../shared/product-mode'
+import {
+  matchesModifierShortcut,
+  parseModifierOnlyShortcut
+} from '../shared/modifier-shortcut'
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
 const smokeTestMode = process.env.CURE_VOICER_SMOKE_TEST === '1'
@@ -126,9 +130,12 @@ const keyboardLayoutCorrection = new KeyboardLayoutCorrectionService(
   activeApplications,
   process.pid,
   (error) => {
+    const failure = error instanceof Error
+      ? `${error.name}: ${error.message}`
+      : 'UnknownError'
     console.warn(
       'Keyboard layout correction failed',
-      error instanceof Error ? error.name : 'UnknownError'
+      failure
     )
   }
 )
@@ -149,6 +156,8 @@ let preferences: AppPreferences = {
   autoPaste: true,
   insertionMode: 'keyboard',
   blockedApplicationIds: [],
+  keyboardCorrectionScope: 'all-except',
+  keyboardCorrectionApplicationIds: [],
   transformationPresetId: 'none',
   shortcutBindings: { ...defaultShortcutBindings },
   voiceCommands: {},
@@ -195,6 +204,8 @@ let activeHoldKeyCode: number = UiohookKey.CtrlRight
 let hotkeyCaptureActive = false
 let hotkeyCaptureSafetyTimer: ReturnType<typeof setTimeout> | null = null
 let shortcutConflicts: string[] = []
+let modifierLayoutShortcutLatched = false
+let keyboardLayoutShortcutSuspended = false
 
 dictationMachine.subscribe((snapshot) => synchronizeLegacyPresentation(snapshot))
 internalEditor.setHandler((input) => {
@@ -1145,12 +1156,19 @@ function sendRecordingCommand(command: 'toggle' | 'start' | 'stop'): void {
 }
 
 function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
+  if (handleModifierLayoutShortcut(event)) {
+    keyboardLayoutCorrection.reset()
+    return
+  }
   if (isTextInsertionInProgress()) {
     keyboardLayoutCorrection.reset()
     return
   }
   if (productModeHasKeyboardCorrection(preferences.productMode)) {
-    keyboardLayoutCorrection.observe(event, preferences.blockedApplicationIds)
+    keyboardLayoutCorrection.observe(event, {
+      scope: preferences.keyboardCorrectionScope,
+      applicationIds: preferences.keyboardCorrectionApplicationIds
+    })
   }
   if (!productModeHasDictation(preferences.productMode)) return
   if (preferences.activationMode !== 'hold') return
@@ -1160,6 +1178,7 @@ function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
 }
 
 function handleGlobalKeyUp(event: UiohookKeyboardEvent): void {
+  if (isModifierKeyCode(event.keycode)) modifierLayoutShortcutLatched = false
   if (isTextInsertionInProgress()) return
   if (!productModeHasDictation(preferences.productMode)) return
   if (event.keycode !== activeHoldKeyCode || !holdKeyPressed) return
@@ -1182,9 +1201,12 @@ function configureRecordingActivation(nextPreferences: AppPreferences): void {
   stopKeyboardHook()
   const dictationEnabled = productModeHasDictation(nextPreferences.productMode)
   const keyboardCorrectionEnabled = productModeHasKeyboardCorrection(nextPreferences.productMode)
+  const modifierLayoutShortcut = parseModifierOnlyShortcut(
+    nextPreferences.shortcutBindings['keyboard.switch-layout'] ?? ''
+  )
   const needsKeyboardHook = keyboardCorrectionEnabled || (
     dictationEnabled && nextPreferences.activationMode === 'hold'
-  )
+  ) || modifierLayoutShortcut !== null
 
   if (needsKeyboardHook) {
     if (
@@ -1233,7 +1255,13 @@ function registerSecondaryShortcuts(nextPreferences: AppPreferences): void {
   }
   for (const [actionId, accelerator] of Object.entries(nextPreferences.shortcutBindings)) {
     const callback = actions[actionId]
-    if (callback && accelerator) registerOptionalShortcut(accelerator, callback)
+    if (
+      callback &&
+      accelerator &&
+      !(actionId === 'keyboard.switch-layout' && parseModifierOnlyShortcut(accelerator))
+    ) {
+      registerOptionalShortcut(accelerator, callback)
+    }
   }
   for (const rule of nextPreferences.integrationRules) {
     if (!rule.enabled || !rule.shortcut) continue
@@ -1270,15 +1298,19 @@ async function withKeyboardLayoutShortcutSuspended<Result>(
   operation: () => Promise<Result>
 ): Promise<Result> {
   const accelerator = preferences.shortcutBindings['keyboard.switch-layout']?.trim()
+  const modifierOnly = accelerator ? parseModifierOnlyShortcut(accelerator) !== null : false
   // If the user chose the same chord as the macOS input-source shortcut,
   // release our registration while emitting it to avoid calling ourselves.
-  if (accelerator) globalShortcut.unregister(accelerator)
+  keyboardLayoutShortcutSuspended = true
+  if (accelerator && !modifierOnly) globalShortcut.unregister(accelerator)
   try {
     return await operation()
   } finally {
     await new Promise<void>((resolve) => setTimeout(resolve, 80))
+    keyboardLayoutShortcutSuspended = false
     if (
       accelerator &&
+      !modifierOnly &&
       !isQuitting &&
       !hotkeyCaptureActive &&
       preferences.shortcutBindings['keyboard.switch-layout']?.trim() === accelerator
@@ -1396,6 +1428,7 @@ function isGlobalInputAvailable(): boolean {
 
 function stopKeyboardHook(): void {
   holdKeyPressed = false
+  modifierLayoutShortcutLatched = false
   keyboardLayoutCorrection.reset()
   uIOhook.removeListener('keydown', handleGlobalKeyDown)
   uIOhook.removeListener('keyup', handleGlobalKeyUp)
@@ -1403,6 +1436,50 @@ function stopKeyboardHook(): void {
   if (!keyboardHookRunning) return
   uIOhook.stop()
   keyboardHookRunning = false
+}
+
+function handleModifierLayoutShortcut(event: UiohookKeyboardEvent): boolean {
+  if (
+    keyboardLayoutShortcutSuspended ||
+    modifierLayoutShortcutLatched ||
+    !isModifierKeyCode(event.keycode)
+  ) {
+    return false
+  }
+  const shortcut = parseModifierOnlyShortcut(
+    preferences.shortcutBindings['keyboard.switch-layout'] ?? ''
+  )
+  if (!shortcut || !matchesModifierShortcut(shortcut, modifierEventAfterKeyDown(event))) {
+    return false
+  }
+  modifierLayoutShortcutLatched = true
+  if (holdKeyPressed) {
+    holdKeyPressed = false
+    sendRecordingCommand('stop')
+  }
+  requestKeyboardLayoutSwitch()
+  return true
+}
+
+function modifierEventAfterKeyDown(event: UiohookKeyboardEvent): UiohookKeyboardEvent {
+  return {
+    ...event,
+    altKey: event.altKey || event.keycode === UiohookKey.Alt || event.keycode === UiohookKey.AltRight,
+    ctrlKey: event.ctrlKey || event.keycode === UiohookKey.Ctrl || event.keycode === UiohookKey.CtrlRight,
+    metaKey: event.metaKey || event.keycode === UiohookKey.Meta || event.keycode === UiohookKey.MetaRight,
+    shiftKey: event.shiftKey || event.keycode === UiohookKey.Shift || event.keycode === UiohookKey.ShiftRight
+  }
+}
+
+function isModifierKeyCode(keycode: number): boolean {
+  return keycode === UiohookKey.Alt ||
+    keycode === UiohookKey.AltRight ||
+    keycode === UiohookKey.Ctrl ||
+    keycode === UiohookKey.CtrlRight ||
+    keycode === UiohookKey.Meta ||
+    keycode === UiohookKey.MetaRight ||
+    keycode === UiohookKey.Shift ||
+    keycode === UiohookKey.ShiftRight
 }
 
 function holdKeyCode(key: HoldKey): number {
@@ -1625,6 +1702,15 @@ async function loadAppState(): Promise<void> {
               .filter(Boolean)
               .slice(0, 500)
           : [],
+        keyboardCorrectionScope:
+          stored.keyboardCorrectionScope === 'only' ? 'only' : 'all-except',
+        keyboardCorrectionApplicationIds: Array.isArray(stored.keyboardCorrectionApplicationIds)
+          ? stored.keyboardCorrectionApplicationIds
+              .filter((value): value is string => typeof value === 'string')
+              .map((value) => value.trim())
+              .filter(Boolean)
+              .slice(0, 500)
+          : [],
         transformationPresetId:
           typeof stored.transformationPresetId === 'string' &&
           stored.transformationPresetId.trim().length > 0 &&
@@ -1786,6 +1872,12 @@ async function applyPreferencePatch(patch: Partial<AppPreferences>): Promise<App
   }
   if (patch.blockedApplicationIds !== undefined) {
     next.blockedApplicationIds = patch.blockedApplicationIds
+  }
+  if (patch.keyboardCorrectionScope !== undefined) {
+    next.keyboardCorrectionScope = patch.keyboardCorrectionScope
+  }
+  if (patch.keyboardCorrectionApplicationIds !== undefined) {
+    next.keyboardCorrectionApplicationIds = patch.keyboardCorrectionApplicationIds
   }
   if (patch.transformationPresetId !== undefined) {
     next.transformationPresetId = patch.transformationPresetId

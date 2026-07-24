@@ -1,6 +1,6 @@
 export const settingsPaneIds = [
   'general', 'dictation', 'models', 'vocabulary', 'history', 'editor',
-  'commands', 'hotkeys', 'integrations', 'templates', 'clipboard', 'diagnostics'
+  'commands', 'hotkeys', 'integrations', 'exceptions', 'templates', 'clipboard', 'diagnostics'
 ] as const
 
 export type SettingsPaneId = (typeof settingsPaneIds)[number]

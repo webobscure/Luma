@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DesktopClient } from '../../app/services/desktop-client'
 import { useI18n } from '../../app/i18n/i18n-context'
-import { acceleratorFromKeyEvent } from './accelerator-capture'
+import {
+  acceleratorFromKeyEvent,
+  modifierOnlyAcceleratorFromKeyEvent
+} from './accelerator-capture'
 
 const actions = [
   ['selection.transform', 'Обработать выделенный текст', 'Process selected text'],
@@ -84,12 +87,14 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
                 void save(id, '').finally(() => input.blur())
                 return
               }
-              const accelerator = acceleratorFromKeyEvent(event)
+              const accelerator = id === 'keyboard.switch-layout'
+                ? modifierOnlyAcceleratorFromKeyEvent(event) ?? acceleratorFromKeyEvent(event)
+                : acceleratorFromKeyEvent(event)
               event.preventDefault()
               if (!accelerator || event.repeat) return
               void save(id, accelerator).finally(() => input.blur())
             }}
-            placeholder={id === 'keyboard.switch-layout' ? 'Alt+Space' : 'CommandOrControl+Shift+…'}
+            placeholder={id === 'keyboard.switch-layout' ? 'Shift+Alt / Shift+Option' : 'CommandOrControl+Shift+…'}
           />
         </label>
       ))}

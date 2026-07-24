@@ -15,7 +15,15 @@ const responseSchema = z.object({
   id: z.string().optional(),
   event: z.literal('ready').optional(),
   layout: z.enum(['en', 'ru', 'unknown']).optional(),
-  error: z.string().optional()
+  error: z.string().optional(),
+  errorCode: z.enum([
+    'ACCESSIBILITY_PERMISSION_MISSING',
+    'KEYBOARD_LAYOUT_UNAVAILABLE',
+    'ACTIVE_APPLICATION_CHANGED',
+    'INVALID_REQUEST',
+    'INPUT_OPERATION_FAILED',
+    'UNKNOWN'
+  ]).optional()
 })
 
 type HelperResponse = z.infer<typeof responseSchema>
@@ -26,6 +34,22 @@ export class MacInputHelperUnavailableError extends Error {
 
   constructor(cause: unknown) {
     super('Native input helper is unavailable', { cause })
+  }
+}
+
+export class MacInputHelperRequestError extends Error {
+  override readonly name = 'MacInputHelperRequestError'
+
+  constructor(
+    readonly code: NonNullable<HelperResponse['errorCode']>,
+    message: string
+  ) {
+    super(message)
+  }
+
+  get safeToFallback(): boolean {
+    return this.code === 'ACCESSIBILITY_PERMISSION_MISSING' ||
+      this.code === 'KEYBOARD_LAYOUT_UNAVAILABLE'
   }
 }
 
@@ -194,7 +218,9 @@ export class MacInputHelperClient {
     if (!pending) return
     clearTimeout(pending.timeout)
     this.pending.delete(response.id)
-    if (response.error) pending.reject(new Error(response.error))
+    if (response.error) {
+      pending.reject(new MacInputHelperRequestError(response.errorCode ?? 'UNKNOWN', response.error))
+    }
     else pending.resolve(response)
   }
 
