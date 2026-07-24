@@ -130,6 +130,9 @@ The target Russian or English layout remains active after the operation.
 The action also accepts a single side-specific modifier such as `LeftOption` or
 `RightOption`: tap it to correct text. When the same modifier is assigned to
 hold-to-talk, a short tap corrects text while holding it starts dictation.
+Preset dictation has no default global shortcut, so common editor actions such
+as `Cmd+Shift+P` / `Ctrl+Shift+P` remain available. It can be assigned manually
+under **Keyboard shortcuts**.
 
 The orb can be moved by holding the left mouse button over it. Presets are
 available under **Settings → Dictation**; a manually dragged position is saved

@@ -66,6 +66,7 @@ function preferences(): AppPreferences {
     keyboardCorrectionScope: 'all-except',
     keyboardCorrectionApplicationIds: [],
     transformationPresetId: 'none',
+    shortcutDefaultsVersion: 2,
     shortcutBindings: {},
     voiceCommands: {},
     integrationRules: [],

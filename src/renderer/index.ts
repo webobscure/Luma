@@ -18,6 +18,10 @@ import { modelSettingsStore } from './app/model-settings-store'
 import { coreSettingsController } from './app/core-settings-controller'
 import { settingsShellController } from './app/settings-shell-controller'
 import { productModeHasDictation } from '../shared/product-mode'
+import {
+  defaultShortcutBindings,
+  SHORTCUT_DEFAULTS_VERSION
+} from '../shared/shortcut-defaults'
 
 const api = window.cureVoicer as CureVoicerApi | undefined
 const i18n = new I18nStore('system', navigator.language)
@@ -59,14 +63,8 @@ let preferences: AppPreferences = {
   keyboardCorrectionScope: 'all-except',
   keyboardCorrectionApplicationIds: [],
   transformationPresetId: 'none',
-  shortcutBindings: {
-    'selection.transform': 'CommandOrControl+Shift+R',
-    'editor.open': 'CommandOrControl+Shift+E',
-    'history.open': 'CommandOrControl+Shift+H',
-    'dictation.cancel': 'CommandOrControl+Shift+Backspace',
-    'insertion.repeat': 'CommandOrControl+Shift+I',
-    'dictation.preset': 'CommandOrControl+Shift+P'
-  },
+  shortcutDefaultsVersion: SHORTCUT_DEFAULTS_VERSION,
+  shortcutBindings: { ...defaultShortcutBindings },
   voiceCommands: {},
   integrationRules: [],
   historyEnabled: false,

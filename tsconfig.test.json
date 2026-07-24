@@ -27,6 +27,7 @@
     "src/shared/modifier-shortcut.ts",
     "src/shared/platform-shortcuts.ts",
     "src/shared/product-mode.ts",
+    "src/shared/shortcut-defaults.ts",
     "src/shared/smart-correction.ts",
     "src/shared/transcript-postprocessor.ts",
     "src/shared/vocabulary.ts",

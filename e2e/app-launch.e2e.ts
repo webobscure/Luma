@@ -108,6 +108,11 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then(
       (info) => info.preferences.shortcutBindings['keyboard.correct-selection-or-word']
     ))).toBe('RightOption')
+    const presetDictationShortcut = page
+      .locator('#hotkeysReactRoot .command-setting-card')
+      .filter({ hasText: 'Dictate with selected preset' })
+      .locator('input')
+    await expect(presetDictationShortcut).toHaveValue('')
     const layoutShortcut = page
       .locator('#hotkeysReactRoot .command-setting-card')
       .filter({ hasText: 'Switch keyboard layout' })

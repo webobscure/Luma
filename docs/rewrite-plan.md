@@ -193,6 +193,8 @@ Status: **completed on 2026-07-23**
       configurable action and stale-clipboard detection.
 - [x] Accept a side-specific single modifier for manual correction and
       disambiguate tap-to-correct from hold-to-dictate.
+- [x] Remove and migrate the conflicting default `Cmd/Ctrl+Shift+P` preset
+      dictation shortcut while preserving explicit post-migration choices.
 - [x] Add a persisted cross-platform action for switching the active keyboard layout.
 - [x] Add command false-positive, confirmation, shortcut-conflict and selection
       failure tests.

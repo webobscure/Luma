@@ -129,6 +129,7 @@ export interface AppPreferences {
   keyboardCorrectionScope: KeyboardCorrectionScope
   keyboardCorrectionApplicationIds: string[]
   transformationPresetId: string
+  shortcutDefaultsVersion: number
   shortcutBindings: Record<string, string>
   voiceCommands: Record<string, { enabled: boolean; phrases: string[] }>
   integrationRules: import('./types/integrations').AppIntegrationRule[]

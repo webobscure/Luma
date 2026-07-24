@@ -57,6 +57,7 @@ export const legacyPreferencesPatchSchema = z
     keyboardCorrectionScope: z.enum(['all-except', 'only']),
     keyboardCorrectionApplicationIds: z.array(z.string().trim().min(1).max(512)).max(500),
     transformationPresetId: z.string().trim().min(1).max(100),
+    shortcutDefaultsVersion: z.number().int().min(1).max(100),
     shortcutBindings: z.record(z.string().max(100), z.string().max(100)),
     voiceCommands: z.record(
       z.string().max(100),

@@ -81,6 +81,11 @@ import {
 } from '../shared/modifier-shortcut'
 import { convertTextKeyboardLayout } from '../modules/keyboard-layout/layout-correction'
 import { matchesUiohookAccelerator } from './services/uiohook-accelerator'
+import {
+  defaultShortcutBindings,
+  migrateShortcutBindings,
+  SHORTCUT_DEFAULTS_VERSION
+} from '../shared/shortcut-defaults'
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
 const smokeTestMode = process.env.CURE_VOICER_SMOKE_TEST === '1'
@@ -98,15 +103,6 @@ const defaultAccelerator = 'CommandOrControl+Shift+Space'
 const defaultHoldKey: HoldKey =
   process.platform === 'darwin' ? 'right-option' : 'right-control'
 const MANUAL_MODIFIER_HOLD_DELAY_MS = 220
-const defaultShortcutBindings: Record<string, string> = {
-  'selection.transform': 'CommandOrControl+Shift+R',
-  'keyboard.correct-selection-or-word': 'CommandOrControl+Shift+L',
-  'editor.open': 'CommandOrControl+Shift+E',
-  'history.open': 'CommandOrControl+Shift+H',
-  'dictation.cancel': 'CommandOrControl+Shift+Backspace',
-  'insertion.repeat': 'CommandOrControl+Shift+I',
-  'dictation.preset': 'CommandOrControl+Shift+P'
-}
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 // Dictation starts from a global key while the settings window is hidden, so
 // Chromium must allow the recorder's AudioContext without a renderer click.
@@ -165,6 +161,7 @@ let preferences: AppPreferences = {
   keyboardCorrectionScope: 'all-except',
   keyboardCorrectionApplicationIds: [],
   transformationPresetId: 'none',
+  shortcutDefaultsVersion: SHORTCUT_DEFAULTS_VERSION,
   shortcutBindings: { ...defaultShortcutBindings },
   voiceCommands: {},
   integrationRules: [],
@@ -1824,6 +1821,12 @@ async function loadAppState(): Promise<void> {
     }
 
     const stored = state.preferences
+    const shortcutDefaultsNeedMigration = Boolean(
+      stored && (
+        typeof stored.shortcutDefaultsVersion !== 'number' ||
+        stored.shortcutDefaultsVersion < SHORTCUT_DEFAULTS_VERSION
+      )
+    )
     if (stored) {
       preferences = {
         productMode: isProductMode(stored.productMode) ? stored.productMode : 'dictation',
@@ -1862,9 +1865,13 @@ async function loadAppState(): Promise<void> {
           stored.transformationPresetId.length <= 100
             ? stored.transformationPresetId
             : 'none',
-        shortcutBindings: isStringRecord(stored.shortcutBindings)
-          ? { ...defaultShortcutBindings, ...stored.shortcutBindings }
-          : { ...defaultShortcutBindings },
+        shortcutDefaultsVersion: SHORTCUT_DEFAULTS_VERSION,
+        shortcutBindings: migrateShortcutBindings(
+          isStringRecord(stored.shortcutBindings) ? stored.shortcutBindings : {},
+          typeof stored.shortcutDefaultsVersion === 'number'
+            ? stored.shortcutDefaultsVersion
+            : 0
+        ),
         voiceCommands: isVoiceCommandPreferences(stored.voiceCommands)
           ? stored.voiceCommands
           : {},
@@ -1929,7 +1936,11 @@ async function loadAppState(): Promise<void> {
     history = Array.isArray(state.history)
       ? state.history.filter(isHistoryItem).slice(0, 100)
       : []
-    localDatabase.importLegacyOnce({ overlayPlacement, preferences, vocabulary, history })
+    const normalizedState = { overlayPlacement, preferences, vocabulary, history }
+    const imported = localDatabase.importLegacyOnce(normalizedState)
+    if (!imported && shortcutDefaultsNeedMigration) {
+      localDatabase.saveApplicationState(normalizedState)
+    }
     templates = localDatabase.listTemplates()
     clipboardHistory = preferences.clipboardHistoryEnabled
       ? localDatabase.listClipboardHistory(preferences.clipboardRetentionDays)

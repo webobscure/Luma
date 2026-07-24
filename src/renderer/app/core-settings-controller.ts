@@ -5,6 +5,7 @@ import type {
   OverlayPlacement,
   RecordingState
 } from '../../shared/contracts'
+import { SHORTCUT_DEFAULTS_VERSION } from '../../shared/shortcut-defaults'
 
 export interface MicrophoneOption {
   id: string
@@ -50,6 +51,7 @@ const initialPreferences: AppPreferences = {
   keyboardCorrectionScope: 'all-except',
   keyboardCorrectionApplicationIds: [],
   transformationPresetId: 'none',
+  shortcutDefaultsVersion: SHORTCUT_DEFAULTS_VERSION,
   shortcutBindings: {},
   voiceCommands: {},
   integrationRules: [],
