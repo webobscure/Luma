@@ -21,10 +21,23 @@ The probe reports only application identity, PID, focused-window title and the
 secure-field boolean; it does not read field contents. Window titles are used
 for in-memory integration matching and are not included in diagnostics or logs.
 
-Keyboard correction first activates the detected Russian or English input
-source, removes the bounded recent fragment with Backspace, and replays its
-physical keys through System Events. It does not select text or touch the
-clipboard, and the corrected layout remains active for subsequent typing.
+Keyboard correction keeps `cure-voicer-input serve` alive behind a bounded
+JSON-lines protocol. A single native request selects the detected Russian or
+English input source with Carbon `TISSelectInputSource`, removes the bounded
+recent fragment with `CGEvent` Backspaces, and replays its physical keys with
+`CGEventPostToPid`. It does not select text or touch the clipboard, and the corrected
+layout remains active for subsequent typing. The helper verifies that the
+foreground process still matches the one captured when typing began before it
+posts any replacement events. Responses are schema-validated by
+the Electron main process, requests have timeouts, and no typed text is written
+to logs. The former one-shot System Events path remains a compatibility fallback
+for an outdated or unavailable helper.
+
+The correction decision runs immediately after a separator with a 25 ms
+settling window. The 500 ms unfinished-word window remains deliberately longer
+so ordinary pauses inside a word do not cause partial replacements. Language
+selection itself uses deterministic keyboard mapping, dictionaries and
+character n-grams; no LLM is placed on this latency-sensitive path.
 
 The configurable `keyboard.switch-layout` action invokes the enabled macOS
 “next input source” or “previous input source” symbolic shortcut. Cure Voicer

@@ -13,7 +13,9 @@ export interface KeyboardCorrectionPlatformInput {
   ensureKeyboardLayout(layout: SupportedKeyboardLayout): Promise<void>
   replaceRecentTextWithKeystrokes(
     characterCount: number,
-    keystrokes: readonly PhysicalKeyStroke[]
+    keystrokes: readonly PhysicalKeyStroke[],
+    targetLayout: SupportedKeyboardLayout,
+    expectedProcessId?: number
   ): Promise<void>
 }
 
@@ -38,11 +40,16 @@ export class SafeKeyboardCorrectionInput implements KeyboardCorrectionInput {
     context: KeyboardCorrectionReplacementContext
   ): Promise<void> {
     await this.withLayoutShortcutSuspended(async () => {
-      await this.input.ensureKeyboardLayout(context.targetLayout)
       if (this.platform === 'darwin') {
-        await this.input.replaceRecentTextWithKeystrokes(characterCount, context.keystrokes)
+        await this.input.replaceRecentTextWithKeystrokes(
+          characterCount,
+          context.keystrokes,
+          context.targetLayout,
+          context.expectedProcessId
+        )
         return
       }
+      await this.input.ensureKeyboardLayout(context.targetLayout)
       await this.input.replaceRecentText(characterCount, replacement)
     })
   }

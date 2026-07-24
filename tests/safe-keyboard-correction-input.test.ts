@@ -18,8 +18,8 @@ describe('SafeKeyboardCorrectionInput', () => {
         replaceRecentText: async () => {
           calls.push('unicode')
         },
-        replaceRecentTextWithKeystrokes: async (count, strokes) => {
-          calls.push(`physical:${count}:${strokes.length}`)
+        replaceRecentTextWithKeystrokes: async (count, strokes, targetLayout, processId) => {
+          calls.push(`physical:${count}:${strokes.length}:${targetLayout}:${processId}`)
         }
       },
       async (operation) => {
@@ -31,9 +31,13 @@ describe('SafeKeyboardCorrectionInput', () => {
       'darwin'
     )
 
-    await input.replaceRecentText(2, 'ру', { targetLayout: 'ru', keystrokes })
+    await input.replaceRecentText(2, 'ру', {
+      targetLayout: 'ru',
+      expectedProcessId: 42,
+      keystrokes
+    })
 
-    expect(calls).toEqual(['suspend', 'layout:ru', 'physical:2:2', 'resume'])
+    expect(calls).toEqual(['suspend', 'physical:2:2:ru:42', 'resume'])
   })
 
   it('leaves the target layout active and uses direct Unicode replacement on Windows', async () => {

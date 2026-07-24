@@ -12,7 +12,7 @@ const BACKSPACE_KEY = 14
 const SPACE_KEY = 57
 const ENTER_KEY = 28
 const TAB_KEY = 15
-const SEPARATOR_SETTLE_MS = 180
+const SEPARATOR_SETTLE_MS = 25
 const WORD_IDLE_MS = 500
 const MAX_BUFFERED_CHARACTERS = 120
 
@@ -33,6 +33,7 @@ export interface KeyboardCorrectionInput {
 export interface KeyboardCorrectionReplacementContext {
   targetLayout: SupportedKeyboardLayout
   keystrokes: PhysicalKeyStroke[]
+  expectedProcessId?: number
 }
 
 export class KeyboardLayoutCorrectionService {
@@ -204,6 +205,7 @@ export class KeyboardLayoutCorrectionService {
       const targetLayout: SupportedKeyboardLayout = layout === 'en' ? 'ru' : 'en'
       await this.input.replaceRecentText(characterCount, replacement, {
         targetLayout,
+        expectedProcessId: context.processId,
         keystrokes: bufferedWords.flatMap((word) => [
           ...word.strokes,
           ...separatorKeystrokes(word.separator)

@@ -2125,6 +2125,7 @@ function disposeApplicationResources(): void {
   stopKeyboardHook()
   endOverlayDrag()
   asrEngine.dispose?.()
+  platformTextInput.dispose()
   smartCorrectionService.dispose()
   updateService.stop()
   localDatabase?.close()

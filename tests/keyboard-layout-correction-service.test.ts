@@ -35,11 +35,13 @@ describe('KeyboardLayoutCorrectionService', () => {
       99
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.advanceTimersByTimeAsync(180)
+    await vi.advanceTimersByTimeAsync(24)
+    expect(replaceRecentText).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
     expect(replaceRecentText).toHaveBeenCalledWith(
       7,
       'привет ',
-      expect.objectContaining({ targetLayout: 'ru' })
+      expect.objectContaining({ targetLayout: 'ru', expectedProcessId: 42 })
     )
   })
 
@@ -57,7 +59,7 @@ describe('KeyboardLayoutCorrectionService', () => {
     expect(replaceRecentText).not.toHaveBeenCalled()
 
     for (const keycode of [35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.advanceTimersByTimeAsync(180)
+    await vi.advanceTimersByTimeAsync(25)
 
     expect(replaceRecentText).toHaveBeenCalledWith(
       7,
@@ -75,7 +77,7 @@ describe('KeyboardLayoutCorrectionService', () => {
       99
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.advanceTimersByTimeAsync(180)
+    await vi.advanceTimersByTimeAsync(25)
     expect(replaceRecentText).not.toHaveBeenCalled()
   })
 
@@ -91,7 +93,7 @@ describe('KeyboardLayoutCorrectionService', () => {
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57, 30]) service.observe(event(keycode))
     resolveLayout('en')
-    await vi.advanceTimersByTimeAsync(180)
+    await vi.advanceTimersByTimeAsync(25)
     expect(replaceRecentText).not.toHaveBeenCalled()
   })
 })

@@ -362,3 +362,20 @@ Onboarding permissions are no longer a completion trap: users can finish setup
 without a currently connected microphone or Accessibility grant and enable the
 missing capability later from Settings. The final action persists completion
 and closes the first-run window exactly once.
+
+### 2026-07-24 — native low-latency keyboard correction
+
+Decision: keep language detection deterministic and move the latency-sensitive
+macOS replacement path into a persistent Swift process. The main process sends
+bounded, schema-validated commands; the helper selects the target input source,
+deletes the recent fragment and replays physical keys as one native operation.
+The separator settling window is 25 ms instead of 180 ms. The previous
+AppleScript implementation remains a compatibility fallback until packaged
+versions containing the new helper are ubiquitous.
+
+Reason: an LLM would add inference latency without improving the deterministic
+mapping between physical Russian and English key positions. Profiling identified
+per-word process startup, AppleScript dispatch and a fixed layout wait—not the
+dictionary scorer—as the visible delay. Windows still uses its platform adapter;
+a persistent Win32 helper is the next platform-specific optimization rather than
+sharing the macOS implementation.

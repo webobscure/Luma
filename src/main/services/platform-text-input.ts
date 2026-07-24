@@ -19,11 +19,25 @@ import {
   createMacInputSourceSwitchScript,
   parseMacInputSourceShortcut
 } from '../../platform/macos/input-source-shortcut'
+import {
+  MacInputHelperClient,
+  MacInputHelperUnavailableError
+} from './mac-input-helper-client'
 
 const execFileAsync = promisify(execFile)
 
 export class PlatformTextInputService implements PlatformTextInputPort {
-  constructor(private readonly macInputBinary = resolveMacInputBinary()) {}
+  private readonly macInputClient: MacInputHelperClient | null
+
+  constructor(private readonly macInputBinary = resolveMacInputBinary()) {
+    this.macInputClient = process.platform === 'darwin'
+      ? new MacInputHelperClient(macInputBinary)
+      : null
+  }
+
+  dispose(): void {
+    this.macInputClient?.dispose()
+  }
 
   async supportsKeyboardInsertion(context: ActiveApplicationContext): Promise<boolean> {
     const macRequirementsMet =
@@ -138,6 +152,12 @@ export class PlatformTextInputService implements PlatformTextInputPort {
 
   async getActiveKeyboardLayout(): Promise<SupportedKeyboardLayout | 'unknown'> {
     if (process.platform === 'darwin') {
+      try {
+        if (this.macInputClient) return await this.macInputClient.getActiveKeyboardLayout()
+      } catch {
+        // Development may temporarily run an older helper. Retain the bounded
+        // one-shot command as a compatibility fallback.
+      }
       const { stdout } = await execFileAsync(this.macInputBinary, ['layout'], { timeout: 3_000 })
       const layout = stdout.trim()
       return layout === 'en' || layout === 'ru' ? layout : 'unknown'
@@ -186,6 +206,15 @@ export class PlatformTextInputService implements PlatformTextInputPort {
   }
 
   async ensureKeyboardLayout(target: SupportedKeyboardLayout): Promise<void> {
+    if (process.platform === 'darwin' && this.macInputClient) {
+      try {
+        await this.macInputClient.ensureKeyboardLayout(target)
+        return
+      } catch {
+        // Fall through to the configured macOS input-source shortcut when the
+        // native selector is unavailable for a custom layout.
+      }
+    }
     for (let attempt = 0; attempt < 4; attempt += 1) {
       if ((await this.getActiveKeyboardLayout()) === target) return
       await this.switchKeyboardLayout()
@@ -211,12 +240,30 @@ export class PlatformTextInputService implements PlatformTextInputPort {
 
   async replaceRecentTextWithKeystrokes(
     characterCount: number,
-    keystrokes: readonly PhysicalKeyStroke[]
+    keystrokes: readonly PhysicalKeyStroke[],
+    targetLayout: SupportedKeyboardLayout,
+    expectedProcessId?: number
   ): Promise<void> {
     validatePhysicalReplacement(characterCount, keystrokes)
     if (process.platform !== 'darwin') {
       throw new Error('Physical keystroke replacement is unsupported on this platform')
     }
+    if (this.macInputClient) {
+      try {
+        await this.macInputClient.correctRecentText(
+          characterCount,
+          targetLayout,
+          keystrokes,
+          expectedProcessId
+        )
+        return
+      } catch (error) {
+        if (!(error instanceof MacInputHelperUnavailableError)) throw error
+        // Preserve the old path for unsigned development builds or when a
+        // helper update has not been built yet.
+      }
+    }
+    await this.ensureKeyboardLayout(targetLayout)
     const typingCommands = keystrokes.map((stroke) => {
       const virtualKey = macVirtualKeyCodes[stroke.keycode]
       if (virtualKey === undefined) throw new Error('Unsupported physical key')

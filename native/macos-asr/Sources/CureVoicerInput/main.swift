@@ -10,6 +10,8 @@ private enum InputError: LocalizedError {
     case invalidText
     case focusedElementUnavailable
     case accessibilityInsertionFailed(AXError)
+    case keyboardLayoutUnavailable(String)
+    case activeApplicationChanged
 
     var errorDescription: String? {
         switch self {
@@ -23,7 +25,46 @@ private enum InputError: LocalizedError {
             "The focused text element is unavailable"
         case .accessibilityInsertionFailed(let error):
             "Accessibility insertion failed with code \(error.rawValue)"
+        case .keyboardLayoutUnavailable(let layout):
+            "The \(layout) keyboard layout is unavailable"
+        case .activeApplicationChanged:
+            "The active application changed before correction"
         }
+    }
+}
+
+private let protocolPrefix = "CVINPUT:"
+
+private struct InputRequest: Decodable {
+    let id: String
+    let type: String
+    let targetLayout: String?
+    let deletionCount: Int?
+    let expectedProcessId: Int32?
+    let keystrokes: [InputKeystroke]?
+}
+
+private struct InputKeystroke: Decodable {
+    let keycode: Int
+    let shiftKey: Bool
+}
+
+private struct InputResponse: Encodable {
+    let id: String?
+    let event: String?
+    let layout: String?
+    let error: String?
+
+    static func ready() -> InputResponse {
+        InputResponse(id: nil, event: "ready", layout: nil, error: nil)
+    }
+
+    static func success(id: String, layout: String? = nil) -> InputResponse {
+        InputResponse(id: id, event: nil, layout: layout, error: nil)
+    }
+
+    static func failure(id: String?, error: Error) -> InputResponse {
+        InputResponse(id: id, event: nil, layout: nil, error: error.localizedDescription)
     }
 }
 
@@ -33,6 +74,10 @@ struct CureVoicerInput {
         do {
             guard CommandLine.arguments.count >= 2 else { throw InputError.invalidArguments }
             let command = CommandLine.arguments[1]
+            if command == "serve" {
+                serveRequests()
+                return
+            }
             // Reading the current input source does not require Accessibility.
             // Keep this command available to the parent Electron process even
             // though the helper has its own macOS trust identity.
@@ -89,25 +134,115 @@ struct CureVoicerInput {
 }
 
 private func emitKeyboardLayout() {
-    guard
-        let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
-        let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID)
-    else {
-        print("unknown")
-        return
+    print(currentKeyboardLayout())
+}
+
+private func serveRequests() {
+    emitProtocol(.ready())
+    while let line = readLine() {
+        guard let data = line.data(using: .utf8) else { continue }
+        do {
+            let request = try JSONDecoder().decode(InputRequest.self, from: data)
+            switch request.type {
+            case "layout":
+                emitProtocol(.success(id: request.id, layout: currentKeyboardLayout()))
+            case "ensure-layout":
+                guard let targetLayout = request.targetLayout else {
+                    throw InputError.invalidArguments
+                }
+                try ensureKeyboardLayout(targetLayout)
+                emitProtocol(.success(id: request.id, layout: currentKeyboardLayout()))
+            case "correct":
+                guard
+                    AXIsProcessTrusted(),
+                    let targetLayout = request.targetLayout,
+                    let deletionCount = request.deletionCount,
+                    (1...128).contains(deletionCount),
+                    let keystrokes = request.keystrokes,
+                    keystrokes.count == deletionCount
+                else {
+                    if !AXIsProcessTrusted() { throw InputError.accessibilityPermissionMissing }
+                    throw InputError.invalidArguments
+                }
+                if
+                    let expectedProcessId = request.expectedProcessId,
+                    NSWorkspace.shared.frontmostApplication?.processIdentifier != expectedProcessId
+                {
+                    throw InputError.activeApplicationChanged
+                }
+                try ensureKeyboardLayout(targetLayout)
+                try replaceRecentText(
+                    count: deletionCount,
+                    with: keystrokes,
+                    processId: request.expectedProcessId
+                )
+                emitProtocol(.success(id: request.id, layout: currentKeyboardLayout()))
+            default:
+                throw InputError.invalidArguments
+            }
+        } catch {
+            let requestId = try? JSONDecoder().decode(InputRequest.self, from: data).id
+            emitProtocol(.failure(id: requestId, error: error))
+        }
+    }
+}
+
+private func emitProtocol(_ response: InputResponse) {
+    do {
+        let data = try JSONEncoder().encode(response)
+        guard let json = String(data: data, encoding: .utf8) else { return }
+        print(protocolPrefix + json)
+        fflush(stdout)
+    } catch {
+        fputs("Failed to encode input response: \(error)\n", stderr)
+    }
+}
+
+private func currentKeyboardLayout() -> String {
+    guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else {
+        return "unknown"
+    }
+    return keyboardLayout(for: source)
+}
+
+private func keyboardLayout(for source: TISInputSource) -> String {
+    guard let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else {
+        return "unknown"
     }
     let identifier = Unmanaged<CFString>.fromOpaque(pointer).takeUnretainedValue() as String
     if identifier.localizedCaseInsensitiveContains("Russian") {
-        print("ru")
-    } else if
+        return "ru"
+    }
+    if
         identifier.localizedCaseInsensitiveContains("US") ||
         identifier.localizedCaseInsensitiveContains("ABC") ||
         identifier.localizedCaseInsensitiveContains("British")
     {
-        print("en")
-    } else {
-        print("unknown")
+        return "en"
     }
+    return "unknown"
+}
+
+private func ensureKeyboardLayout(_ targetLayout: String) throws {
+    guard targetLayout == "en" || targetLayout == "ru" else {
+        throw InputError.invalidArguments
+    }
+    if currentKeyboardLayout() == targetLayout { return }
+    guard
+        let sources = TISCreateInputSourceList(nil, false)?.takeRetainedValue() as? [TISInputSource],
+        let targetSource = sources.first(where: { keyboardLayout(for: $0) == targetLayout })
+    else {
+        throw InputError.keyboardLayoutUnavailable(targetLayout)
+    }
+    let result = TISSelectInputSource(targetSource)
+    guard result == noErr else {
+        throw InputError.keyboardLayoutUnavailable(targetLayout)
+    }
+    for _ in 0..<30 {
+        if currentKeyboardLayout() == targetLayout { return }
+        usleep(1_000)
+    }
+    throw InputError.keyboardLayoutUnavailable(targetLayout)
 }
 
 private func activateApplication(_ processId: Int32) throws {
@@ -235,6 +370,62 @@ private func replaceRecentText(count: Int, with text: String) throws {
         usleep(1_000)
     }
     try typeUnicode(text)
+}
+
+private let macVirtualKeyCodes: [Int: CGKeyCode] = [
+    16: 12, 17: 13, 18: 14, 19: 15, 20: 17, 21: 16, 22: 32, 23: 34, 24: 31,
+    25: 35, 30: 0, 31: 1, 32: 2, 33: 3, 34: 5, 35: 4, 36: 38, 37: 40,
+    38: 37, 44: 6, 45: 7, 46: 8, 47: 9, 48: 11, 49: 45, 50: 46,
+    57: 49, 28: 36, 15: 48
+]
+
+private func replaceRecentText(
+    count: Int,
+    with keystrokes: [InputKeystroke],
+    processId: Int32?
+) throws {
+    guard count == keystrokes.count else { throw InputError.invalidArguments }
+    let source: CGEventSource? = nil
+    for _ in 0..<count {
+        try postKey(source: source, keycode: 51, shiftKey: false, processId: processId)
+    }
+    for stroke in keystrokes {
+        guard let keycode = macVirtualKeyCodes[stroke.keycode] else {
+            throw InputError.invalidArguments
+        }
+        try postKey(
+            source: source,
+            keycode: keycode,
+            shiftKey: stroke.shiftKey,
+            processId: processId
+        )
+    }
+}
+
+private func postKey(
+    source: CGEventSource?,
+    keycode: CGKeyCode,
+    shiftKey: Bool,
+    processId: Int32?
+) throws {
+    guard
+        let keyDown = CGEvent(keyboardEventSource: source, virtualKey: keycode, keyDown: true),
+        let keyUp = CGEvent(keyboardEventSource: source, virtualKey: keycode, keyDown: false)
+    else { throw InputError.focusedElementUnavailable }
+    if shiftKey {
+        keyDown.flags = .maskShift
+        keyUp.flags = .maskShift
+    }
+    if let processId {
+        keyDown.postToPid(processId)
+        keyUp.postToPid(processId)
+    } else {
+        keyDown.post(tap: .cghidEventTap)
+        keyUp.post(tap: .cghidEventTap)
+    }
+    // A 2 ms spacing prevents AppKit controls from dropping a burst of
+    // Backspace/key pairs. A typical corrected word still replays in <40 ms.
+    usleep(2_000)
 }
 
 private func insertThroughAccessibility(_ text: String) throws {
