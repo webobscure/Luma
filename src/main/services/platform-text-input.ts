@@ -171,11 +171,8 @@ export class PlatformTextInputService implements PlatformTextInputPort {
     if (process.platform === 'darwin') {
       if (this.macInputClient) {
         try {
-          const activeLayout = await this.macInputClient.getActiveKeyboardLayout()
-          if (activeLayout === 'en' || activeLayout === 'ru') {
-            await this.macInputClient.ensureKeyboardLayout(activeLayout === 'en' ? 'ru' : 'en')
-            return
-          }
+          await this.macInputClient.toggleKeyboardLayout()
+          return
         } catch {
           // Older development helpers may not support the persistent protocol.
           // Retain the configured system shortcut as a compatibility fallback.

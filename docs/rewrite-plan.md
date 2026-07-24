@@ -377,7 +377,11 @@ Decision: keep language detection deterministic and move the latency-sensitive
 macOS replacement path into a persistent Swift process. The main process sends
 bounded, schema-validated commands; the helper selects the target input source,
 deletes the recent fragment and replays physical keys as one native operation.
-The separator settling window is 25 ms instead of 180 ms. The previous
+The separator settling window was reduced from 25 ms to 8 ms after moving
+replacement entirely into the persistent helper. The helper is prewarmed at
+startup, unfinished-word detection uses 300 ms, physical events use 1 ms
+spacing, and selected-text acquisition polls in 8 ms increments instead of a
+fixed 120 ms wait. The previous
 AppleScript implementation remains a compatibility fallback until packaged
 versions containing the new helper are ubiquitous.
 

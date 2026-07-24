@@ -88,6 +88,14 @@ export class MacInputHelperClient {
     }
   }
 
+  async toggleKeyboardLayout(): Promise<SupportedKeyboardLayout> {
+    const response = await this.request({ type: 'toggle-layout' })
+    if (response.layout !== 'en' && response.layout !== 'ru') {
+      throw new Error('Native input helper could not toggle the keyboard layout')
+    }
+    return response.layout
+  }
+
   async correctRecentText(
     deletionCount: number,
     targetLayout: SupportedKeyboardLayout,

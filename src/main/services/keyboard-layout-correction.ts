@@ -14,8 +14,8 @@ const SPACE_KEY = 57
 const ENTER_KEY = 28
 const TAB_KEY = 15
 const MODIFIER_KEYS = new Set([29, 3613, 56, 3640, 42, 54, 3675, 3676])
-const SEPARATOR_SETTLE_MS = 25
-const WORD_IDLE_MS = 500
+const SEPARATOR_SETTLE_MS = 8
+const WORD_IDLE_MS = 300
 const MAX_BUFFERED_CHARACTERS = 120
 
 interface BufferedWord {

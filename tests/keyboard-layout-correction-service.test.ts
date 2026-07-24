@@ -18,7 +18,7 @@ describe('KeyboardLayoutCorrectionService', () => {
       for (const keycode of word) service.observe(event(keycode))
       if (index < words.length - 1) service.observe(event(57))
     }
-    await vi.advanceTimersByTimeAsync(500)
+    await vi.advanceTimersByTimeAsync(300)
     expect(replaceRecentText).toHaveBeenCalledWith(
       15,
       'привет как дела',
@@ -35,7 +35,7 @@ describe('KeyboardLayoutCorrectionService', () => {
       99
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.advanceTimersByTimeAsync(24)
+    await vi.advanceTimersByTimeAsync(7)
     expect(replaceRecentText).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(replaceRecentText).toHaveBeenCalledWith(
@@ -55,11 +55,11 @@ describe('KeyboardLayoutCorrectionService', () => {
     )
 
     service.observe(event(34))
-    await vi.advanceTimersByTimeAsync(500)
+    await vi.advanceTimersByTimeAsync(300)
     expect(replaceRecentText).not.toHaveBeenCalled()
 
     for (const keycode of [35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.advanceTimersByTimeAsync(25)
+    await vi.advanceTimersByTimeAsync(8)
 
     expect(replaceRecentText).toHaveBeenCalledWith(
       7,
@@ -77,7 +77,7 @@ describe('KeyboardLayoutCorrectionService', () => {
       99
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.advanceTimersByTimeAsync(25)
+    await vi.advanceTimersByTimeAsync(8)
     expect(replaceRecentText).not.toHaveBeenCalled()
   })
 
@@ -93,7 +93,7 @@ describe('KeyboardLayoutCorrectionService', () => {
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57, 30]) service.observe(event(keycode))
     resolveLayout('en')
-    await vi.advanceTimersByTimeAsync(25)
+    await vi.advanceTimersByTimeAsync(8)
     expect(replaceRecentText).not.toHaveBeenCalled()
   })
 
@@ -126,7 +126,7 @@ describe('KeyboardLayoutCorrectionService', () => {
       excluded.observe(event(keycode), { scope: 'all-except', applicationIds: ['Codex'] })
       allowed.observe(event(keycode), { scope: 'only', applicationIds: ['com.openai.codex'] })
     }
-    await vi.advanceTimersByTimeAsync(25)
+    await vi.advanceTimersByTimeAsync(8)
 
     expect(excludedReplacement).not.toHaveBeenCalled()
     expect(allowedReplacement).toHaveBeenCalledOnce()

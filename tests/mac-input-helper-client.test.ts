@@ -16,6 +16,10 @@ lines.on('line', (line) => {
     process.stdout.write('CVINPUT:' + JSON.stringify({ id: request.id, layout: 'en' }) + '\n')
     return
   }
+  if (request.type === 'toggle-layout') {
+    process.stdout.write('CVINPUT:' + JSON.stringify({ id: request.id, layout: 'ru' }) + '\n')
+    return
+  }
   process.stdout.write('CVINPUT:' + JSON.stringify({ id: request.id, layout: request.targetLayout }) + '\n')
 })
 `
@@ -32,6 +36,7 @@ describe('MacInputHelperClient', () => {
 
     await expect(client.getActiveKeyboardLayout()).resolves.toBe('en')
     await expect(client.ensureKeyboardLayout('ru')).resolves.toBeUndefined()
+    await expect(client.toggleKeyboardLayout()).resolves.toBe('ru')
     await expect(client.correctRecentText(2, 'ru', [
       { keycode: 35, shiftKey: false },
       { keycode: 18, shiftKey: false }

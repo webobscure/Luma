@@ -107,7 +107,7 @@ describe('keyboard layout correction', () => {
     for (const character of 'ghbdtn rfr ltkf') {
       service.observe(eventFor(character))
     }
-    await vi.advanceTimersByTimeAsync(550)
+    await vi.advanceTimersByTimeAsync(320)
 
     expect(replacements).toEqual([{
       count: 15,
@@ -139,7 +139,7 @@ describe('keyboard layout correction', () => {
     )
 
     for (const character of 'C dsltktybtv ntrcnf') service.observe(eventFor(character))
-    await vi.advanceTimersByTimeAsync(550)
+    await vi.advanceTimersByTimeAsync(320)
 
     expect(replacements).toEqual([{
       text: 'С выделением текста',

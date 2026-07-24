@@ -727,6 +727,7 @@ function registerIpc(): void {
       })
     }
     await saveAppState()
+    prewarmKeyboardInput()
     try {
       configureRecordingActivation(preferences)
     } catch (error) {
@@ -2460,6 +2461,7 @@ registerApplicationLifecycle({
     }
 
     if (preferences.onboardingCompleted) {
+      prewarmKeyboardInput()
       try {
         configureRecordingActivation(preferences)
       } catch (error) {
@@ -2492,5 +2494,15 @@ function waitForRendererLoad(window: BrowserWindow): Promise<void> {
     window.webContents.once('did-fail-load', (_event, code, description) => {
       reject(new Error(`Renderer failed to load (${code}): ${description}`))
     })
+  })
+}
+
+function prewarmKeyboardInput(): void {
+  if (process.platform !== 'darwin' || e2eTestMode) return
+  void platformTextInput.getActiveKeyboardLayout().catch((error) => {
+    console.warn(
+      'Could not prewarm keyboard input helper',
+      error instanceof Error ? error.name : 'UnknownError'
+    )
   })
 }

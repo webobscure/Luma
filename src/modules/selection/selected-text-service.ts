@@ -45,9 +45,13 @@ export class SelectedTextService {
     await this.clipboard.writeText(selectionProbe)
     const probeFingerprint = fingerprint(await this.clipboard.readSnapshot())
     await this.input.copyShortcut(context.signal)
-    await this.wait(120)
-    const selectedSnapshot = await this.clipboard.readSnapshot()
-    const selectedFingerprint = fingerprint(selectedSnapshot)
+    let selectedSnapshot = await this.clipboard.readSnapshot()
+    let selectedFingerprint = fingerprint(selectedSnapshot)
+    for (let attempt = 0; selectedFingerprint === probeFingerprint && attempt < 8; attempt += 1) {
+      await this.wait(8)
+      selectedSnapshot = await this.clipboard.readSnapshot()
+      selectedFingerprint = fingerprint(selectedSnapshot)
+    }
     if (selectedFingerprint === probeFingerprint) {
       await this.restoreIfOwned(previous, probeFingerprint)
       throw new Error('No text is selected')

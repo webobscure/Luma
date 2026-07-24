@@ -40,9 +40,11 @@ after deletion begins never retry, preventing double deletion. Users can scope
 keyboard correction from **Settings → Exceptions** by application name, bundle
 ID or executable path; protected fields remain excluded regardless of scope.
 
-The correction decision runs immediately after a separator with a 25 ms
-settling window. The 500 ms unfinished-word window remains deliberately longer
-so ordinary pauses inside a word do not cause partial replacements. Language
+The correction decision runs immediately after a separator with an 8 ms
+settling window. The 300 ms unfinished-word window remains longer so ordinary
+pauses inside a word do not cause partial replacements. The persistent input
+helper is prewarmed at startup, and physical replacement events use a 1 ms
+spacing to keep AppKit reliable without visible replay. Language
 selection itself uses deterministic keyboard mapping, dictionaries and
 character n-grams; no LLM is placed on this latency-sensitive path.
 
@@ -51,6 +53,9 @@ English source and selects the other source directly through the persistent
 native helper. It does not require the macOS “next input source” shortcut to be
 enabled. An older development helper falls back to the configured macOS symbolic
 shortcut without changing preferences or input state.
+The helper resolves and caches enabled input sources during background prewarm;
+`toggle-layout` performs one native request and returns immediately after
+`TISSelectInputSource` succeeds.
 
 `Shift+Option` is a modifier-only shortcut and therefore cannot be registered
 with Electron `globalShortcut`. It is captured and executed by the same bounded
@@ -65,7 +70,8 @@ unfinished-word path uses the in-memory physical-key buffer and never reads the
 clipboard. If the user selected text, the cross-platform selection service uses
 a unique clipboard ownership probe, restores all previous formats only while it
 still owns the temporary value, and refuses to reuse stale clipboard content
-when Copy produced no selection. The destination layout remains selected.
+when Copy produced no selection. It polls the result in 8 ms steps instead of
+using a fixed delay. The destination layout remains selected.
 The shortcut capture also accepts a single `LeftOption` or `RightOption` on key
 release. A modifier tap is cancelled when another key or the mouse is used. If
 the chosen modifier is also the hold-to-talk key, release before 220 ms invokes

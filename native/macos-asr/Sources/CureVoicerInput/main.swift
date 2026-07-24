@@ -35,6 +35,14 @@ private enum InputError: LocalizedError {
 
 private let protocolPrefix = "CVINPUT:"
 
+private final class KeyboardInputSourceCache: @unchecked Sendable {
+    // The helper reads stdin synchronously on one thread, so accesses are
+    // serialized by its protocol loop.
+    var values: [String: [TISInputSource]] = [:]
+}
+
+private let keyboardInputSourceCache = KeyboardInputSourceCache()
+
 private struct InputRequest: Decodable {
     let id: String
     let type: String
@@ -161,6 +169,10 @@ private func emitKeyboardLayout() {
 }
 
 private func serveRequests() {
+    // Resolve potentially expensive Carbon input-source lists during the
+    // background prewarm rather than on the user's first shortcut.
+    _ = keyboardInputSources(for: "en")
+    _ = keyboardInputSources(for: "ru")
     emitProtocol(.ready())
     while let line = readLine() {
         guard let data = line.data(using: .utf8) else { continue }
@@ -175,6 +187,14 @@ private func serveRequests() {
                 }
                 try ensureKeyboardLayout(targetLayout)
                 emitProtocol(.success(id: request.id, layout: currentKeyboardLayout()))
+            case "toggle-layout":
+                let currentLayout = currentKeyboardLayout()
+                guard currentLayout == "en" || currentLayout == "ru" else {
+                    throw InputError.keyboardLayoutUnavailable("Russian or English")
+                }
+                let targetLayout = currentLayout == "en" ? "ru" : "en"
+                try selectKeyboardLayout(targetLayout, waitForActivation: false)
+                emitProtocol(.success(id: request.id, layout: targetLayout))
             case "correct":
                 guard
                     AXIsProcessTrusted(),
@@ -261,8 +281,16 @@ private func ensureKeyboardLayout(_ targetLayout: String) throws {
         throw InputError.invalidArguments
     }
     if currentKeyboardLayout() == targetLayout { return }
+    try selectKeyboardLayout(targetLayout, waitForActivation: true)
+}
+
+private func selectKeyboardLayout(
+    _ targetLayout: String,
+    waitForActivation: Bool
+) throws {
     for targetSource in keyboardInputSources(for: targetLayout) {
         guard TISSelectInputSource(targetSource) == noErr else { continue }
+        if !waitForActivation { return }
         for _ in 0..<60 {
             if currentKeyboardLayout() == targetLayout { return }
             usleep(1_000)
@@ -272,6 +300,7 @@ private func ensureKeyboardLayout(_ targetLayout: String) throws {
 }
 
 private func keyboardInputSources(for targetLayout: String) -> [TISInputSource] {
+    if let cached = keyboardInputSourceCache.values[targetLayout] { return cached }
     var matches: [TISInputSource] = []
     var identifiers = Set<String>()
     for includeAllInstalled in [false, true] {
@@ -283,6 +312,9 @@ private func keyboardInputSources(for targetLayout: String) -> [TISInputSource] 
                 matches.append(source)
             }
         }
+        // Enabled sources are preferred and avoid enumerating the much larger
+        // catalog of every installed macOS keyboard when a match already exists.
+        if !matches.isEmpty { break }
     }
     let language = targetLayout == "ru" ? "ru" : "en"
     if let languageSource = TISCopyInputSourceForLanguage(language as CFString)?
@@ -292,6 +324,7 @@ private func keyboardInputSources(for targetLayout: String) -> [TISInputSource] 
             matches.append(languageSource)
         }
     }
+    keyboardInputSourceCache.values[targetLayout] = matches
     return matches
 }
 
@@ -481,9 +514,9 @@ private func postKey(
         keyDown.post(tap: .cghidEventTap)
         keyUp.post(tap: .cghidEventTap)
     }
-    // A 2 ms spacing prevents AppKit controls from dropping a burst of
-    // Backspace/key pairs. A typical corrected word still replays in <40 ms.
-    usleep(2_000)
+    // A 1 ms spacing keeps AppKit controls reliable while making a typical
+    // corrected word replay in roughly 12–20 ms.
+    usleep(1_000)
 }
 
 private func insertThroughAccessibility(_ text: String) throws {
