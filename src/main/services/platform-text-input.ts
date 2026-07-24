@@ -169,6 +169,18 @@ export class PlatformTextInputService implements PlatformTextInputPort {
 
   async switchKeyboardLayout(): Promise<void> {
     if (process.platform === 'darwin') {
+      if (this.macInputClient) {
+        try {
+          const activeLayout = await this.macInputClient.getActiveKeyboardLayout()
+          if (activeLayout === 'en' || activeLayout === 'ru') {
+            await this.macInputClient.ensureKeyboardLayout(activeLayout === 'en' ? 'ru' : 'en')
+            return
+          }
+        } catch {
+          // Older development helpers may not support the persistent protocol.
+          // Retain the configured system shortcut as a compatibility fallback.
+        }
+      }
       const { stdout } = await execFileAsync(
         '/usr/bin/defaults',
         ['read', 'com.apple.symbolichotkeys', 'AppleSymbolicHotKeys'],

@@ -46,12 +46,11 @@ so ordinary pauses inside a word do not cause partial replacements. Language
 selection itself uses deterministic keyboard mapping, dictionaries and
 character n-grams; no LLM is placed on this latency-sensitive path.
 
-The configurable `keyboard.switch-layout` action invokes the enabled macOS
-“next input source” or “previous input source” symbolic shortcut. Cure Voicer
-temporarily releases its own registration before emitting the system chord, so
-the user may assign the same familiar combination without creating a recursive
-shortcut. If both macOS input-source shortcuts are disabled, the action fails
-without changing preferences or input state.
+The configurable `keyboard.switch-layout` action reads the active Russian or
+English source and selects the other source directly through the persistent
+native helper. It does not require the macOS “next input source” shortcut to be
+enabled. An older development helper falls back to the configured macOS symbolic
+shortcut without changing preferences or input state.
 
 `Shift+Option` is a modifier-only shortcut and therefore cannot be registered
 with Electron `globalShortcut`. It is captured and executed by the same bounded

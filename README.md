@@ -119,8 +119,8 @@ fields that the platform reports as protected.
 On macOS, global hotkeys and external insertion require **System Settings →
 Privacy & Security → Accessibility** access for Cure Voicer. Direct insertion
 uses a signed Swift helper and does not depend on the current keyboard layout.
-The layout-switch action follows the enabled macOS “next/previous input source”
-system shortcut and can be assigned its own chord under **Keyboard shortcuts**.
+The layout-switch action directly selects the other Russian/English input
+source and can be assigned its own chord under **Keyboard shortcuts**.
 Modifier-only `Shift+Option` (`Shift+Alt` on Windows) is supported through the
 global input hook even though Electron's regular shortcut API does not accept it.
 
