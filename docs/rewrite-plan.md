@@ -189,6 +189,8 @@ Status: **completed on 2026-07-23**
 - [x] Replace secondary shortcut globals with action IDs and persisted preset bindings.
 - [x] Support a modifier-only `Shift+Option` / `Shift+Alt` layout-switch action
       through the platform keyboard hook with single-press latching.
+- [x] Add manual correction of the pending word or selected text with a
+      configurable action and stale-clipboard detection.
 - [x] Add a persisted cross-platform action for switching the active keyboard layout.
 - [x] Add command false-positive, confirmation, shortcut-conflict and selection
       failure tests.

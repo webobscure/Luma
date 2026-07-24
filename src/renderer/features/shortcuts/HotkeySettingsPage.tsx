@@ -8,6 +8,7 @@ import {
 
 const actions = [
   ['selection.transform', 'Обработать выделенный текст', 'Process selected text'],
+  ['keyboard.correct-selection-or-word', 'Исправить раскладку слова или выделения', 'Fix layout of word or selection'],
   ['editor.open', 'Открыть редактор', 'Open editor'],
   ['history.open', 'Открыть историю', 'Open history'],
   ['keyboard.switch-layout', 'Переключить раскладку', 'Switch keyboard layout'],

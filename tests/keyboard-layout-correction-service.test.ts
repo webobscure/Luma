@@ -131,6 +131,44 @@ describe('KeyboardLayoutCorrectionService', () => {
     expect(excludedReplacement).not.toHaveBeenCalled()
     expect(allowedReplacement).toHaveBeenCalledOnce()
   })
+
+  it('manually flips the unfinished word after the shortcut modifiers reset live input', async () => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+
+    for (const keycode of [34, 35, 48, 32, 20, 49]) service.observe(event(keycode))
+    service.observe({ ...event(3675), metaKey: true })
+    service.observe({ ...event(42), metaKey: true, shiftKey: true })
+
+    await expect(service.correctPendingWord()).resolves.toBe(true)
+    expect(replaceRecentText).toHaveBeenCalledWith(
+      6,
+      'привет',
+      expect.objectContaining({ targetLayout: 'ru', expectedProcessId: 42 })
+    )
+  })
+
+  it('discards the pending word when a different command such as Select All is used', async () => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+
+    for (const keycode of [34, 35, 48, 32, 20, 49]) service.observe(event(keycode))
+    service.observe({ ...event(3675), metaKey: true })
+    service.observe({ ...event(30), metaKey: true })
+
+    await expect(service.correctPendingWord()).resolves.toBe(false)
+    expect(replaceRecentText).not.toHaveBeenCalled()
+  })
 })
 
 afterEach(() => {

@@ -77,6 +77,8 @@ import {
   matchesModifierShortcut,
   parseModifierOnlyShortcut
 } from '../shared/modifier-shortcut'
+import { convertTextKeyboardLayout } from '../modules/keyboard-layout/layout-correction'
+import { matchesUiohookAccelerator } from './services/uiohook-accelerator'
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
 const smokeTestMode = process.env.CURE_VOICER_SMOKE_TEST === '1'
@@ -95,6 +97,7 @@ const defaultHoldKey: HoldKey =
   process.platform === 'darwin' ? 'right-option' : 'right-control'
 const defaultShortcutBindings: Record<string, string> = {
   'selection.transform': 'CommandOrControl+Shift+R',
+  'keyboard.correct-selection-or-word': 'CommandOrControl+Shift+L',
   'editor.open': 'CommandOrControl+Shift+E',
   'history.open': 'CommandOrControl+Shift+H',
   'dictation.cancel': 'CommandOrControl+Shift+Backspace',
@@ -1160,6 +1163,12 @@ function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
     keyboardLayoutCorrection.reset()
     return
   }
+  if (matchesUiohookAccelerator(
+    preferences.shortcutBindings['keyboard.correct-selection-or-word'] ?? '',
+    event
+  )) {
+    return
+  }
   if (isTextInsertionInProgress()) {
     keyboardLayoutCorrection.reset()
     return
@@ -1245,6 +1254,14 @@ function registerSecondaryShortcuts(nextPreferences: AppPreferences): void {
     'editor.open': () => showWindow('editor'),
     'history.open': () => showWindow('history'),
     'keyboard.switch-layout': requestKeyboardLayoutSwitch,
+    'keyboard.correct-selection-or-word': () => {
+      void correctSelectedTextOrPendingWord().catch((error) => {
+        console.warn(
+          'Manual keyboard layout correction failed',
+          error instanceof Error ? `${error.name}: ${error.message}` : 'UnknownError'
+        )
+      })
+    },
     'dictation.cancel': () => cancelActiveDictation('shortcut'),
     'insertion.repeat': () => {
       void repeatLastInsertion().catch((error) => {
@@ -1400,6 +1417,28 @@ async function processSelectedText(requiredRuleId?: string): Promise<void> {
           allowExternalService: false
         })
         .then((result) => result.transformedText)
+  )
+}
+
+async function correctSelectedTextOrPendingWord(): Promise<void> {
+  // This is an explicit user action, so per-app rules for automatic correction
+  // do not block it. Secure fields and our own process remain protected by the service.
+  if (await keyboardLayoutCorrection.correctPendingWord()) return
+
+  const activeApplication = await activeApplications.getActiveApplication()
+  await selectedText.process(
+    {
+      operationId: randomUUID(),
+      activeApplication
+    },
+    async (text) => {
+      const conversion = convertTextKeyboardLayout(text)
+      if (!conversion) throw new Error('Selected text has no Russian or English letters')
+      await withKeyboardLayoutShortcutSuspended(
+        () => platformTextInput.ensureKeyboardLayout(conversion.targetLayout)
+      )
+      return conversion.replacement
+    }
   )
 }
 

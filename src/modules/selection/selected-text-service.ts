@@ -41,10 +41,17 @@ export class SelectedTextService {
       throw new Error('Selected text cannot be read from a secure field')
     }
     const previous = await this.clipboard.readSnapshot()
+    const selectionProbe = `cure-voicer-selection-${context.operationId}`
+    await this.clipboard.writeText(selectionProbe)
+    const probeFingerprint = fingerprint(await this.clipboard.readSnapshot())
     await this.input.copyShortcut(context.signal)
     await this.wait(120)
     const selectedSnapshot = await this.clipboard.readSnapshot()
     const selectedFingerprint = fingerprint(selectedSnapshot)
+    if (selectedFingerprint === probeFingerprint) {
+      await this.restoreIfOwned(previous, probeFingerprint)
+      throw new Error('No text is selected')
+    }
     const originalText = await this.clipboard.readText()
     if (!originalText) {
       await this.restoreIfOwned(previous, selectedFingerprint)

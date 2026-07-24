@@ -85,6 +85,7 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     await expect(page.locator('#editorReactRoot').getByRole('button', { name: 'Process' })).toBeVisible()
     await page.getByRole('button', { name: 'Keyboard shortcuts' }).click()
     await expect(page.locator('#hotkeysReactRoot').getByText('Process selected text')).toBeVisible()
+    await expect(page.locator('#hotkeysReactRoot').getByText('Fix layout of word or selection')).toBeVisible()
     const layoutShortcut = page
       .locator('#hotkeysReactRoot .command-setting-card')
       .filter({ hasText: 'Switch keyboard layout' })

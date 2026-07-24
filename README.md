@@ -123,6 +123,10 @@ The layout-switch action directly selects the other Russian/English input
 source and can be assigned its own chord under **Keyboard shortcuts**.
 Modifier-only `Shift+Option` (`Shift+Alt` on Windows) is supported through the
 global input hook even though Electron's regular shortcut API does not accept it.
+The **Fix layout of word or selection** action defaults to
+`CommandOrControl+Shift+L`. Without a selection it flips the unfinished word to
+the other layout; with a selection it converts and replaces the selected text.
+The target Russian or English layout remains active after the operation.
 
 The orb can be moved by holding the left mouse button over it. Presets are
 available under **Settings → Dictation**; a manually dragged position is saved

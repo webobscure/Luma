@@ -98,4 +98,26 @@ describe('SelectedTextService', () => {
     expect(platformInput.insertWithKeyboard).not.toHaveBeenCalled()
     expect(await clipboard.readText()).toBe('clipboard-before')
   })
+
+  it('does not reuse stale clipboard text when there is no selection', async () => {
+    const clipboard = new SelectionClipboard()
+    const platformInput = input(clipboard)
+    vi.mocked(platformInput.copyShortcut).mockImplementation(async () => undefined)
+    const service = new SelectedTextService(clipboard, platformInput, async () => undefined)
+
+    await expect(service.process(
+      {
+        operationId: 'operation-without-selection',
+        activeApplication: {
+          platform: 'darwin',
+          processId: 42,
+          capturedAt: '2026-07-23T10:00:00.000Z'
+        }
+      },
+      async (text) => text.toUpperCase()
+    )).rejects.toThrow('No text is selected')
+
+    expect(platformInput.insertWithKeyboard).not.toHaveBeenCalled()
+    expect(await clipboard.readText()).toBe('clipboard-before')
+  })
 })

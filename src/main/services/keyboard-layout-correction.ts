@@ -13,6 +13,7 @@ const BACKSPACE_KEY = 14
 const SPACE_KEY = 57
 const ENTER_KEY = 28
 const TAB_KEY = 15
+const MODIFIER_KEYS = new Set([29, 3613, 56, 3640, 42, 54, 3675, 3676])
 const SEPARATOR_SETTLE_MS = 25
 const WORD_IDLE_MS = 500
 const MAX_BUFFERED_CHARACTERS = 120
@@ -20,6 +21,13 @@ const MAX_BUFFERED_CHARACTERS = 120
 interface BufferedWord {
   strokes: PhysicalKeyStroke[]
   separator: string
+}
+
+interface PendingWordSnapshot {
+  strokes: PhysicalKeyStroke[]
+  contextPromise: ReturnType<ActiveApplicationProvider['getActiveApplication']>
+  layoutPromise: ReturnType<KeyboardCorrectionInput['getActiveKeyboardLayout']>
+  capturedAt: number
 }
 
 export interface KeyboardCorrectionApplicationPolicy {
@@ -56,6 +64,7 @@ export class KeyboardLayoutCorrectionService {
   private environmentCapturedAt = 0
   private correctionTimer: ReturnType<typeof setTimeout> | null = null
   private replacing = false
+  private recentPendingWord: PendingWordSnapshot | null = null
 
   constructor(
     private readonly input: KeyboardCorrectionInput,
@@ -68,7 +77,7 @@ export class KeyboardLayoutCorrectionService {
     return this.replacing
   }
 
-  reset(): void {
+  reset(clearRecentPendingWord = true): void {
     if (this.correctionTimer) clearTimeout(this.correctionTimer)
     this.correctionTimer = null
     this.generation += 1
@@ -77,6 +86,7 @@ export class KeyboardLayoutCorrectionService {
     this.contextPromise = null
     this.layoutPromise = null
     this.environmentCapturedAt = 0
+    if (clearRecentPendingWord) this.recentPendingWord = null
   }
 
   prepare(): void {
@@ -89,6 +99,11 @@ export class KeyboardLayoutCorrectionService {
     applicationPolicy: KeyboardCorrectionApplicationPolicy = defaultApplicationPolicy
   ): void {
     if (this.replacing) return
+    if (MODIFIER_KEYS.has(event.keycode)) {
+      this.rememberPendingWord()
+      this.reset(false)
+      return
+    }
     if (event.metaKey || event.ctrlKey || event.altKey) {
       this.reset()
       return
@@ -133,6 +148,44 @@ export class KeyboardLayoutCorrectionService {
     this.reset()
   }
 
+  async correctPendingWord(
+    applicationPolicy: KeyboardCorrectionApplicationPolicy = defaultApplicationPolicy
+  ): Promise<boolean> {
+    this.cancelScheduledCorrection()
+    const pending = this.currentPendingWord() ?? this.validRecentPendingWord()
+    if (!pending || this.replacing) return false
+    const [context, layout] = await Promise.all([
+      pending.contextPromise,
+      pending.layoutPromise
+    ])
+    if (
+      layout === 'unknown' ||
+      context.isSecureField !== false ||
+      context.processId === this.ownProcessId ||
+      !applicationPolicyAllows(context, normalizeApplicationPolicy(applicationPolicy))
+    ) {
+      this.reset()
+      return false
+    }
+    const targetLayout: SupportedKeyboardLayout = layout === 'en' ? 'ru' : 'en'
+    this.replacing = true
+    try {
+      await this.input.replaceRecentText(
+        pending.strokes.length,
+        wordForLayout(pending.strokes, targetLayout),
+        {
+          targetLayout,
+          expectedProcessId: context.processId,
+          keystrokes: pending.strokes
+        }
+      )
+      this.reset()
+      return true
+    } finally {
+      this.replacing = false
+    }
+  }
+
   private cancelScheduledCorrection(): void {
     if (!this.correctionTimer) return
     clearTimeout(this.correctionTimer)
@@ -145,12 +198,7 @@ export class KeyboardLayoutCorrectionService {
   ): void {
     this.cancelScheduledCorrection()
     const generation = this.generation
-    const policy: KeyboardCorrectionApplicationPolicy = {
-      scope: applicationPolicy.scope,
-      applicationIds: applicationPolicy.applicationIds
-        .map((value) => value.trim().toLocaleLowerCase())
-        .filter(Boolean)
-    }
+    const policy = normalizeApplicationPolicy(applicationPolicy)
     this.correctionTimer = setTimeout(() => {
       this.correctionTimer = null
       void this.correct(generation, policy).catch(this.reportFailure)
@@ -177,6 +225,35 @@ export class KeyboardLayoutCorrectionService {
       isSecureField: true
     }))
     this.layoutPromise = this.input.getActiveKeyboardLayout().catch(() => 'unknown')
+  }
+
+  private currentPendingWord(): PendingWordSnapshot | null {
+    if (
+      this.words.length > 0 ||
+      this.strokes.length === 0 ||
+      !this.contextPromise ||
+      !this.layoutPromise
+    ) return null
+    return {
+      strokes: [...this.strokes],
+      contextPromise: this.contextPromise,
+      layoutPromise: this.layoutPromise,
+      capturedAt: Date.now()
+    }
+  }
+
+  private rememberPendingWord(): void {
+    const pending = this.currentPendingWord()
+    if (pending) this.recentPendingWord = pending
+  }
+
+  private validRecentPendingWord(): PendingWordSnapshot | null {
+    const pending = this.recentPendingWord
+    if (!pending || Date.now() - pending.capturedAt > 1_500) {
+      this.recentPendingWord = null
+      return null
+    }
+    return pending
   }
 
   private async correct(
@@ -236,6 +313,17 @@ export class KeyboardLayoutCorrectionService {
     } finally {
       this.replacing = false
     }
+  }
+}
+
+function normalizeApplicationPolicy(
+  policy: KeyboardCorrectionApplicationPolicy
+): KeyboardCorrectionApplicationPolicy {
+  return {
+    scope: policy.scope,
+    applicationIds: policy.applicationIds
+      .map((value) => value.trim().toLocaleLowerCase())
+      .filter(Boolean)
   }
 }
 

@@ -4,6 +4,7 @@ export type ShortcutActionId =
   | 'dictation.cancel'
   | 'dictation.preset'
   | 'selection.transform'
+  | 'keyboard.correct-selection-or-word'
   | 'insertion.repeat'
   | 'editor.open'
   | 'history.open'

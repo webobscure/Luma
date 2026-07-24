@@ -14,6 +14,12 @@ export interface LayoutCorrectionOptions {
   allowSingleLetter?: boolean
 }
 
+export interface TextLayoutConversion {
+  sourceLayout: SupportedKeyboardLayout
+  targetLayout: SupportedKeyboardLayout
+  replacement: string
+}
+
 const physicalLetters: Readonly<Record<number, readonly [string, string]>> = {
   16: ['q', 'й'], 17: ['w', 'ц'], 18: ['e', 'у'], 19: ['r', 'к'], 20: ['t', 'е'],
   21: ['y', 'н'], 22: ['u', 'г'], 23: ['i', 'ш'], 24: ['o', 'щ'], 25: ['p', 'з'],
@@ -27,6 +33,9 @@ const physicalLetters: Readonly<Record<number, readonly [string, string]>> = {
 const shiftedCharacters: Readonly<Partial<Record<SupportedKeyboardLayout, Readonly<Record<number, string>>>>> = {
   en: { 39: ':', 40: '"', 41: '~', 26: '{', 27: '}', 51: '<', 52: '>' }
 }
+
+const englishToRussianCharacters = createLayoutCharacterMap('en', 'ru')
+const russianToEnglishCharacters = createLayoutCharacterMap('ru', 'en')
 
 const englishWords = new Set([
   'a', 'about', 'add', 'after', 'all', 'also', 'and', 'app', 'are', 'as', 'at', 'be', 'before',
@@ -88,6 +97,46 @@ export function findLayoutCorrection(
     (!replacementKnown && replacementScore < originalScore + minimumAdvantage)
   ) return null
   return { original, replacement }
+}
+
+export function convertTextKeyboardLayout(text: string): TextLayoutConversion | null {
+  const characters = Array.from(text)
+  const latinCount = characters.filter((character) => /[a-z]/iu.test(character)).length
+  const cyrillicCount = characters.filter((character) => /[а-яё]/iu.test(character)).length
+  if (latinCount === 0 && cyrillicCount === 0) return null
+  const sourceLayout: SupportedKeyboardLayout = latinCount >= cyrillicCount ? 'en' : 'ru'
+  const targetLayout: SupportedKeyboardLayout = sourceLayout === 'en' ? 'ru' : 'en'
+  const characterMap = sourceLayout === 'en'
+    ? englishToRussianCharacters
+    : russianToEnglishCharacters
+  const replacement = characters.map((character) => characterMap[character] ?? character).join('')
+  if (replacement === text) return null
+  return { sourceLayout, targetLayout, replacement }
+}
+
+function createLayoutCharacterMap(
+  sourceLayout: SupportedKeyboardLayout,
+  targetLayout: SupportedKeyboardLayout
+): Readonly<Record<string, string>> {
+  const result: Record<string, string> = {}
+  const sourceIndex = sourceLayout === 'en' ? 0 : 1
+  const targetIndex = targetLayout === 'en' ? 0 : 1
+  for (const [rawKeycode, pair] of Object.entries(physicalLetters)) {
+    const keycode = Number(rawKeycode)
+    const source = pair[sourceIndex]
+    const target = pair[targetIndex]
+    result[source] = target
+    const uppercaseSource = source.toLocaleUpperCase(sourceLayout)
+    if (uppercaseSource !== source) {
+      result[uppercaseSource] = target.toLocaleUpperCase(targetLayout)
+    }
+    const shiftedSource = shiftedCharacters[sourceLayout]?.[keycode]
+      ?? source.toLocaleUpperCase(sourceLayout)
+    const shiftedTarget = shiftedCharacters[targetLayout]?.[keycode]
+      ?? target.toLocaleUpperCase(targetLayout)
+    result[shiftedSource] = shiftedTarget
+  }
+  return result
 }
 
 function wordScore(word: string, layout: SupportedKeyboardLayout): number {

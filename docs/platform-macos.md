@@ -59,6 +59,14 @@ that permits only one layout change per press. Accessibility permission is
 required. Synthetic layout-switch events are ignored while the system chord is
 being emitted, preventing recursion.
 
+Manual layout correction is registered as
+`keyboard.correct-selection-or-word` (`Command+Shift+L` by default). The
+unfinished-word path uses the in-memory physical-key buffer and never reads the
+clipboard. If the user selected text, the cross-platform selection service uses
+a unique clipboard ownership probe, restores all previous formats only while it
+still owns the temporary value, and refuses to reuse stale clipboard content
+when Copy produced no selection. The destination layout remains selected.
+
 Build both helpers with `npm run build:macos-asr`. The build script accepts
 `CURE_VOICER_MACOS_SDK=/path/to/MacOSX.sdk` and retries versioned Command Line
 Tools SDKs when the default compiler/SDK pair is mismatched. Packaged builds put

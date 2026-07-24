@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EventType, type UiohookKeyboardEvent } from 'uiohook-napi'
 import {
+  convertTextKeyboardLayout,
   findLayoutCorrection,
   wordForLayout,
   type PhysicalKeyStroke
@@ -51,6 +52,19 @@ describe('keyboard layout correction', () => {
     expect(findLayoutCorrection(strokes, 'en')).toEqual({
       original: 'cj,hfnm',
       replacement: 'собрать'
+    })
+  })
+
+  it('manually converts selected text in both directions', () => {
+    expect(convertTextKeyboardLayout('Ghbdtn, rfr ltkf!')).toEqual({
+      sourceLayout: 'en',
+      targetLayout: 'ru',
+      replacement: 'Приветб как дела!'
+    })
+    expect(convertTextKeyboardLayout('Руддщ цщкдв')).toEqual({
+      sourceLayout: 'ru',
+      targetLayout: 'en',
+      replacement: 'Hello world'
     })
   })
 
