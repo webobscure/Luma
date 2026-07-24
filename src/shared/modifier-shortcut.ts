@@ -12,6 +12,27 @@ export interface ModifierShortcut {
   shiftKey: boolean
 }
 
+export type SingleModifierShortcut =
+  | 'LeftOption'
+  | 'RightOption'
+  | 'LeftControl'
+  | 'RightControl'
+  | 'LeftCommand'
+  | 'RightCommand'
+  | 'LeftShift'
+  | 'RightShift'
+
+const singleModifierShortcuts = new Set<SingleModifierShortcut>([
+  'LeftOption', 'RightOption', 'LeftControl', 'RightControl',
+  'LeftCommand', 'RightCommand', 'LeftShift', 'RightShift'
+])
+
+export function parseSingleModifierShortcut(value: string): SingleModifierShortcut | null {
+  return singleModifierShortcuts.has(value as SingleModifierShortcut)
+    ? value as SingleModifierShortcut
+    : null
+}
+
 const modifierAliases: Readonly<Record<string, keyof ModifierShortcut>> = {
   alt: 'altKey',
   option: 'altKey',

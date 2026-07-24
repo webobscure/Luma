@@ -1,3 +1,5 @@
+import type { SingleModifierShortcut } from '../../../shared/modifier-shortcut'
+
 export interface AcceleratorKeyEvent {
   code: string
   altKey: boolean
@@ -55,6 +57,22 @@ export function modifierOnlyAcceleratorFromKeyEvent(
   if (event.ctrlKey) modifiers.push('Control')
   if (event.metaKey) modifiers.push('Command')
   return modifiers.length >= 2 ? modifiers.join('+') : null
+}
+
+export function singleModifierAcceleratorFromKeyEvent(
+  event: AcceleratorKeyEvent
+): SingleModifierShortcut | null {
+  const shortcuts: Readonly<Record<string, SingleModifierShortcut>> = {
+    AltLeft: 'LeftOption',
+    AltRight: 'RightOption',
+    ControlLeft: 'LeftControl',
+    ControlRight: 'RightControl',
+    MetaLeft: 'LeftCommand',
+    MetaRight: 'RightCommand',
+    ShiftLeft: 'LeftShift',
+    ShiftRight: 'RightShift'
+  }
+  return shortcuts[event.code] ?? null
 }
 
 const modifierCodes = new Set([

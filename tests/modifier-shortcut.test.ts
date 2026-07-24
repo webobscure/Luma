@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   matchesModifierShortcut,
-  parseModifierOnlyShortcut
+  parseModifierOnlyShortcut,
+  parseSingleModifierShortcut
 } from '../src/shared/modifier-shortcut'
 
 describe('modifier-only shortcuts', () => {
@@ -39,5 +40,12 @@ describe('modifier-only shortcuts', () => {
       metaKey: false,
       shiftKey: true
     })).toBe(false)
+  })
+
+  it('recognizes only side-specific single modifier shortcuts', () => {
+    expect(parseSingleModifierShortcut('LeftOption')).toBe('LeftOption')
+    expect(parseSingleModifierShortcut('RightOption')).toBe('RightOption')
+    expect(parseSingleModifierShortcut('Option')).toBeNull()
+    expect(parseSingleModifierShortcut('Shift+Alt')).toBeNull()
   })
 })

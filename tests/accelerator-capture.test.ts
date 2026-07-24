@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   acceleratorFromKeyEvent,
-  modifierOnlyAcceleratorFromKeyEvent
+  modifierOnlyAcceleratorFromKeyEvent,
+  singleModifierAcceleratorFromKeyEvent
 } from '../src/renderer/features/shortcuts/accelerator-capture'
 
 describe('shortcut accelerator capture', () => {
@@ -27,6 +28,13 @@ describe('shortcut accelerator capture', () => {
     expect(modifierOnlyAcceleratorFromKeyEvent(keyEvent('ShiftLeft', {
       shiftKey: true
     }))).toBeNull()
+  })
+
+  it('captures the physical side of a single Option key', () => {
+    expect(singleModifierAcceleratorFromKeyEvent(keyEvent('AltLeft', { altKey: true })))
+      .toBe('LeftOption')
+    expect(singleModifierAcceleratorFromKeyEvent(keyEvent('AltRight', { altKey: true })))
+      .toBe('RightOption')
   })
 })
 

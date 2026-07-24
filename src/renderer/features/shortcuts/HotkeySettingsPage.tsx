@@ -3,7 +3,8 @@ import type { DesktopClient } from '../../app/services/desktop-client'
 import { useI18n } from '../../app/i18n/i18n-context'
 import {
   acceleratorFromKeyEvent,
-  modifierOnlyAcceleratorFromKeyEvent
+  modifierOnlyAcceleratorFromKeyEvent,
+  singleModifierAcceleratorFromKeyEvent
 } from './accelerator-capture'
 
 const actions = [
@@ -24,6 +25,11 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
   const [status, setStatus] = useState('')
   const [capturingId, setCapturingId] = useState<string | null>(null)
   const captureActive = useRef(false)
+  const singleModifierCandidate = useRef<{
+    actionId: string
+    code: string
+    accelerator: string
+  } | null>(null)
   useEffect(() => {
     void client.getPreferences().then((value) => setBindings(value.shortcutBindings))
     return () => {
@@ -59,6 +65,7 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
   }
 
   const endCapture = async (): Promise<void> => {
+    singleModifierCandidate.current = null
     setCapturingId(null)
     if (!captureActive.current) return
     captureActive.current = false
@@ -88,6 +95,21 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
                 void save(id, '').finally(() => input.blur())
                 return
               }
+              if (id === 'keyboard.correct-selection-or-word') {
+                const singleModifier = singleModifierAcceleratorFromKeyEvent(event)
+                if (singleModifier) {
+                  event.preventDefault()
+                  if (!event.repeat) {
+                    singleModifierCandidate.current = {
+                      actionId: id,
+                      code: event.code,
+                      accelerator: singleModifier
+                    }
+                  }
+                  return
+                }
+                singleModifierCandidate.current = null
+              }
               const accelerator = id === 'keyboard.switch-layout'
                 ? modifierOnlyAcceleratorFromKeyEvent(event) ?? acceleratorFromKeyEvent(event)
                 : acceleratorFromKeyEvent(event)
@@ -95,7 +117,24 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
               if (!accelerator || event.repeat) return
               void save(id, accelerator).finally(() => input.blur())
             }}
-            placeholder={id === 'keyboard.switch-layout' ? 'Shift+Alt / Shift+Option' : 'CommandOrControl+Shift+…'}
+            onKeyUp={(event) => {
+              const candidate = singleModifierCandidate.current
+              if (
+                id !== 'keyboard.correct-selection-or-word' ||
+                !candidate ||
+                candidate.actionId !== id ||
+                candidate.code !== event.code
+              ) return
+              event.preventDefault()
+              singleModifierCandidate.current = null
+              const input = event.currentTarget
+              void save(id, candidate.accelerator).finally(() => input.blur())
+            }}
+            placeholder={id === 'keyboard.switch-layout'
+              ? 'Shift+Alt / Shift+Option'
+              : id === 'keyboard.correct-selection-or-word'
+                ? 'LeftOption / RightOption / CommandOrControl+…'
+                : 'CommandOrControl+Shift+…'}
           />
         </label>
       ))}

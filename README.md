@@ -127,6 +127,9 @@ The **Fix layout of word or selection** action defaults to
 `CommandOrControl+Shift+L`. Without a selection it flips the unfinished word to
 the other layout; with a selection it converts and replaces the selected text.
 The target Russian or English layout remains active after the operation.
+The action also accepts a single side-specific modifier such as `LeftOption` or
+`RightOption`: tap it to correct text. When the same modifier is assigned to
+hold-to-talk, a short tap corrects text while holding it starts dictation.
 
 The orb can be moved by holding the left mouse button over it. Presets are
 available under **Settings → Dictation**; a manually dragged position is saved

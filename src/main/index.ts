@@ -75,7 +75,9 @@ import {
 } from '../shared/product-mode'
 import {
   matchesModifierShortcut,
-  parseModifierOnlyShortcut
+  parseModifierOnlyShortcut,
+  parseSingleModifierShortcut,
+  type SingleModifierShortcut
 } from '../shared/modifier-shortcut'
 import { convertTextKeyboardLayout } from '../modules/keyboard-layout/layout-correction'
 import { matchesUiohookAccelerator } from './services/uiohook-accelerator'
@@ -95,6 +97,7 @@ const rendererPolicy = new RendererPolicy({
 const defaultAccelerator = 'CommandOrControl+Shift+Space'
 const defaultHoldKey: HoldKey =
   process.platform === 'darwin' ? 'right-option' : 'right-control'
+const MANUAL_MODIFIER_HOLD_DELAY_MS = 220
 const defaultShortcutBindings: Record<string, string> = {
   'selection.transform': 'CommandOrControl+Shift+R',
   'keyboard.correct-selection-or-word': 'CommandOrControl+Shift+L',
@@ -209,6 +212,10 @@ let hotkeyCaptureSafetyTimer: ReturnType<typeof setTimeout> | null = null
 let shortcutConflicts: string[] = []
 let modifierLayoutShortcutLatched = false
 let keyboardLayoutShortcutSuspended = false
+let manualCorrectionModifierPressed: number | null = null
+let manualCorrectionModifierUsed = false
+let manualCorrectionModifierStartedDictation = false
+let manualCorrectionModifierHoldTimer: ReturnType<typeof setTimeout> | null = null
 
 dictationMachine.subscribe((snapshot) => synchronizeLegacyPresentation(snapshot))
 internalEditor.setHandler((input) => {
@@ -1160,9 +1167,11 @@ function sendRecordingCommand(command: 'toggle' | 'start' | 'stop'): void {
 
 function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
   if (handleModifierLayoutShortcut(event)) {
+    cancelManualCorrectionModifierTap()
     keyboardLayoutCorrection.reset()
     return
   }
+  if (handleManualCorrectionModifierKeyDown(event)) return
   if (matchesUiohookAccelerator(
     preferences.shortcutBindings['keyboard.correct-selection-or-word'] ?? '',
     event
@@ -1188,6 +1197,7 @@ function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
 
 function handleGlobalKeyUp(event: UiohookKeyboardEvent): void {
   if (isModifierKeyCode(event.keycode)) modifierLayoutShortcutLatched = false
+  if (handleManualCorrectionModifierKeyUp(event)) return
   if (isTextInsertionInProgress()) return
   if (!productModeHasDictation(preferences.productMode)) return
   if (event.keycode !== activeHoldKeyCode || !holdKeyPressed) return
@@ -1196,6 +1206,7 @@ function handleGlobalKeyUp(event: UiohookKeyboardEvent): void {
 }
 
 function handleGlobalMouseUp(): void {
+  cancelManualCorrectionModifierTap()
   if (
     isTextInsertionInProgress() ||
     !productModeHasKeyboardCorrection(preferences.productMode)
@@ -1213,9 +1224,12 @@ function configureRecordingActivation(nextPreferences: AppPreferences): void {
   const modifierLayoutShortcut = parseModifierOnlyShortcut(
     nextPreferences.shortcutBindings['keyboard.switch-layout'] ?? ''
   )
+  const manualCorrectionModifier = parseSingleModifierShortcut(
+    nextPreferences.shortcutBindings['keyboard.correct-selection-or-word'] ?? ''
+  )
   const needsKeyboardHook = keyboardCorrectionEnabled || (
     dictationEnabled && nextPreferences.activationMode === 'hold'
-  ) || modifierLayoutShortcut !== null
+  ) || modifierLayoutShortcut !== null || manualCorrectionModifier !== null
 
   if (needsKeyboardHook) {
     if (
@@ -1254,14 +1268,7 @@ function registerSecondaryShortcuts(nextPreferences: AppPreferences): void {
     'editor.open': () => showWindow('editor'),
     'history.open': () => showWindow('history'),
     'keyboard.switch-layout': requestKeyboardLayoutSwitch,
-    'keyboard.correct-selection-or-word': () => {
-      void correctSelectedTextOrPendingWord().catch((error) => {
-        console.warn(
-          'Manual keyboard layout correction failed',
-          error instanceof Error ? `${error.name}: ${error.message}` : 'UnknownError'
-        )
-      })
-    },
+    'keyboard.correct-selection-or-word': requestManualKeyboardLayoutCorrection,
     'dictation.cancel': () => cancelActiveDictation('shortcut'),
     'insertion.repeat': () => {
       void repeatLastInsertion().catch((error) => {
@@ -1275,7 +1282,8 @@ function registerSecondaryShortcuts(nextPreferences: AppPreferences): void {
     if (
       callback &&
       accelerator &&
-      !(actionId === 'keyboard.switch-layout' && parseModifierOnlyShortcut(accelerator))
+      !(actionId === 'keyboard.switch-layout' && parseModifierOnlyShortcut(accelerator)) &&
+      !(actionId === 'keyboard.correct-selection-or-word' && parseSingleModifierShortcut(accelerator))
     ) {
       registerOptionalShortcut(accelerator, callback)
     }
@@ -1442,6 +1450,15 @@ async function correctSelectedTextOrPendingWord(): Promise<void> {
   )
 }
 
+function requestManualKeyboardLayoutCorrection(): void {
+  void correctSelectedTextOrPendingWord().catch((error) => {
+    console.warn(
+      'Manual keyboard layout correction failed',
+      error instanceof Error ? `${error.name}: ${error.message}` : 'UnknownError'
+    )
+  })
+}
+
 function setHotkeyCapture(active: boolean): void {
   if (hotkeyCaptureSafetyTimer) clearTimeout(hotkeyCaptureSafetyTimer)
   hotkeyCaptureSafetyTimer = null
@@ -1468,6 +1485,7 @@ function isGlobalInputAvailable(): boolean {
 function stopKeyboardHook(): void {
   holdKeyPressed = false
   modifierLayoutShortcutLatched = false
+  resetManualCorrectionModifierState()
   keyboardLayoutCorrection.reset()
   uIOhook.removeListener('keydown', handleGlobalKeyDown)
   uIOhook.removeListener('keyup', handleGlobalKeyUp)
@@ -1475,6 +1493,94 @@ function stopKeyboardHook(): void {
   if (!keyboardHookRunning) return
   uIOhook.stop()
   keyboardHookRunning = false
+}
+
+function handleManualCorrectionModifierKeyDown(event: UiohookKeyboardEvent): boolean {
+  const configuredKeyCode = manualCorrectionModifierKeyCode(
+    preferences.shortcutBindings['keyboard.correct-selection-or-word'] ?? ''
+  )
+  if (configuredKeyCode === null) return false
+  if (
+    manualCorrectionModifierPressed !== null &&
+    event.keycode !== manualCorrectionModifierPressed
+  ) {
+    cancelManualCorrectionModifierTap()
+    return false
+  }
+  if (event.keycode !== configuredKeyCode) return false
+  if (manualCorrectionModifierPressed === configuredKeyCode) return true
+
+  manualCorrectionModifierPressed = configuredKeyCode
+  manualCorrectionModifierUsed = false
+  manualCorrectionModifierStartedDictation = false
+  if (productModeHasKeyboardCorrection(preferences.productMode)) {
+    keyboardLayoutCorrection.observe(event, {
+      scope: preferences.keyboardCorrectionScope,
+      applicationIds: preferences.keyboardCorrectionApplicationIds
+    })
+  }
+  if (
+    productModeHasDictation(preferences.productMode) &&
+    preferences.activationMode === 'hold' &&
+    activeHoldKeyCode === configuredKeyCode
+  ) {
+    manualCorrectionModifierHoldTimer = setTimeout(() => {
+      manualCorrectionModifierHoldTimer = null
+      if (
+        manualCorrectionModifierPressed !== configuredKeyCode ||
+        manualCorrectionModifierUsed
+      ) return
+      manualCorrectionModifierStartedDictation = true
+      holdKeyPressed = true
+      sendRecordingCommand('start')
+    }, MANUAL_MODIFIER_HOLD_DELAY_MS)
+  }
+  return true
+}
+
+function handleManualCorrectionModifierKeyUp(event: UiohookKeyboardEvent): boolean {
+  if (event.keycode !== manualCorrectionModifierPressed) return false
+  const used = manualCorrectionModifierUsed
+  const startedDictation = manualCorrectionModifierStartedDictation
+  resetManualCorrectionModifierState()
+  if (startedDictation) {
+    holdKeyPressed = false
+    sendRecordingCommand('stop')
+  } else if (!used) {
+    requestManualKeyboardLayoutCorrection()
+  }
+  return true
+}
+
+function cancelManualCorrectionModifierTap(): void {
+  if (manualCorrectionModifierPressed === null) return
+  manualCorrectionModifierUsed = true
+  if (manualCorrectionModifierHoldTimer) clearTimeout(manualCorrectionModifierHoldTimer)
+  manualCorrectionModifierHoldTimer = null
+}
+
+function resetManualCorrectionModifierState(): void {
+  if (manualCorrectionModifierHoldTimer) clearTimeout(manualCorrectionModifierHoldTimer)
+  manualCorrectionModifierHoldTimer = null
+  manualCorrectionModifierPressed = null
+  manualCorrectionModifierUsed = false
+  manualCorrectionModifierStartedDictation = false
+}
+
+function manualCorrectionModifierKeyCode(value: string): number | null {
+  const shortcut = parseSingleModifierShortcut(value)
+  if (!shortcut) return null
+  const keyCodes: Record<SingleModifierShortcut, number> = {
+    LeftOption: UiohookKey.Alt,
+    RightOption: UiohookKey.AltRight,
+    LeftControl: UiohookKey.Ctrl,
+    RightControl: UiohookKey.CtrlRight,
+    LeftCommand: UiohookKey.Meta,
+    RightCommand: UiohookKey.MetaRight,
+    LeftShift: UiohookKey.Shift,
+    RightShift: UiohookKey.ShiftRight
+  }
+  return keyCodes[shortcut]
 }
 
 function handleModifierLayoutShortcut(event: UiohookKeyboardEvent): boolean {

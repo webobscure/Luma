@@ -66,6 +66,10 @@ clipboard. If the user selected text, the cross-platform selection service uses
 a unique clipboard ownership probe, restores all previous formats only while it
 still owns the temporary value, and refuses to reuse stale clipboard content
 when Copy produced no selection. The destination layout remains selected.
+The shortcut capture also accepts a single `LeftOption` or `RightOption` on key
+release. A modifier tap is cancelled when another key or the mouse is used. If
+the chosen modifier is also the hold-to-talk key, release before 220 ms invokes
+correction; holding beyond that threshold starts dictation and release stops it.
 
 Build both helpers with `npm run build:macos-asr`. The build script accepts
 `CURE_VOICER_MACOS_SDK=/path/to/MacOSX.sdk` and retries versioned Command Line

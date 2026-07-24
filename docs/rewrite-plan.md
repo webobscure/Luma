@@ -191,6 +191,8 @@ Status: **completed on 2026-07-23**
       through the platform keyboard hook with single-press latching.
 - [x] Add manual correction of the pending word or selected text with a
       configurable action and stale-clipboard detection.
+- [x] Accept a side-specific single modifier for manual correction and
+      disambiguate tap-to-correct from hold-to-dictate.
 - [x] Add a persisted cross-platform action for switching the active keyboard layout.
 - [x] Add command false-positive, confirmation, shortcut-conflict and selection
       failure tests.

@@ -86,6 +86,28 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     await page.getByRole('button', { name: 'Keyboard shortcuts' }).click()
     await expect(page.locator('#hotkeysReactRoot').getByText('Process selected text')).toBeVisible()
     await expect(page.locator('#hotkeysReactRoot').getByText('Fix layout of word or selection')).toBeVisible()
+    const correctionShortcut = page
+      .locator('#hotkeysReactRoot .command-setting-card')
+      .filter({ hasText: 'Fix layout of word or selection' })
+      .locator('input')
+    await correctionShortcut.click()
+    await correctionShortcut.evaluate((input) => {
+      input.dispatchEvent(new KeyboardEvent('keydown', {
+        altKey: true,
+        bubbles: true,
+        code: 'AltRight',
+        key: 'Alt'
+      }))
+      input.dispatchEvent(new KeyboardEvent('keyup', {
+        bubbles: true,
+        code: 'AltRight',
+        key: 'Alt'
+      }))
+    })
+    await expect(correctionShortcut).toHaveValue('RightOption')
+    await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then(
+      (info) => info.preferences.shortcutBindings['keyboard.correct-selection-or-word']
+    ))).toBe('RightOption')
     const layoutShortcut = page
       .locator('#hotkeysReactRoot .command-setting-card')
       .filter({ hasText: 'Switch keyboard layout' })
