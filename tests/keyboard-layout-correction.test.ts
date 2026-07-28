@@ -25,6 +25,13 @@ describe('keyboard layout correction', () => {
     })
   })
 
+  it('corrects Jnkbxyj to Отлично', () => {
+    expect(findLayoutCorrection(physicalWord('jnkbxyj', true), 'en')).toEqual({
+      original: 'Jnkbxyj',
+      replacement: 'Отлично'
+    })
+  })
+
   it('corrects an English word typed with the Russian layout', () => {
     const strokes = physicalWord('hello')
     expect(wordForLayout(strokes, 'ru')).toBe('руддщ')
