@@ -39,8 +39,6 @@ private final class KeyboardInputSourceCache: @unchecked Sendable {
     // The helper reads stdin synchronously on one thread, so accesses are
     // serialized by its protocol loop.
     var values: [String: [TISInputSource]] = [:]
-    var lastRequestedLayout: String?
-    var lastRequestedAt: TimeInterval = 0
 }
 
 private let keyboardInputSourceCache = KeyboardInputSourceCache()
@@ -190,24 +188,13 @@ private func serveRequests() {
                 try ensureKeyboardLayout(targetLayout)
                 emitProtocol(.success(id: request.id, layout: currentKeyboardLayout()))
             case "toggle-layout":
-                let observedLayout = currentKeyboardLayout()
-                guard observedLayout == "en" || observedLayout == "ru" else {
+                let currentLayout = currentKeyboardLayout()
+                guard currentLayout == "en" || currentLayout == "ru" else {
                     throw InputError.keyboardLayoutUnavailable("Russian or English")
                 }
-                let now = ProcessInfo.processInfo.systemUptime
-                let previousRequestIsPending = keyboardInputSourceCache.lastRequestedLayout != nil &&
-                    now - keyboardInputSourceCache.lastRequestedAt < 0.5 &&
-                    observedLayout != keyboardInputSourceCache.lastRequestedLayout
-                // TISSelectInputSource is asynchronous. During rapid toggles
-                // macOS can still report the source that preceded our last
-                // request, so alternate from the requested source until the OS
-                // catches up instead of selecting the same layout twice.
-                let effectiveLayout = previousRequestIsPending
-                    ? keyboardInputSourceCache.lastRequestedLayout!
-                    : observedLayout
-                let targetLayout = effectiveLayout == "en" ? "ru" : "en"
-                try selectKeyboardLayout(targetLayout, waitForActivation: false)
-                emitProtocol(.success(id: request.id, layout: targetLayout))
+                let targetLayout = currentLayout == "en" ? "ru" : "en"
+                try selectKeyboardLayout(targetLayout, waitForActivation: true)
+                emitProtocol(.success(id: request.id, layout: currentKeyboardLayout()))
             case "correct":
                 guard
                     AXIsProcessTrusted(),
@@ -293,10 +280,7 @@ private func ensureKeyboardLayout(_ targetLayout: String) throws {
     guard targetLayout == "en" || targetLayout == "ru" else {
         throw InputError.invalidArguments
     }
-    if currentKeyboardLayout() == targetLayout {
-        rememberRequestedLayout(targetLayout)
-        return
-    }
+    if currentKeyboardLayout() == targetLayout { return }
     try selectKeyboardLayout(targetLayout, waitForActivation: true)
 }
 
@@ -306,24 +290,13 @@ private func selectKeyboardLayout(
 ) throws {
     for targetSource in keyboardInputSources(for: targetLayout) {
         guard TISSelectInputSource(targetSource) == noErr else { continue }
-        if !waitForActivation {
-            rememberRequestedLayout(targetLayout)
-            return
-        }
+        if !waitForActivation { return }
         for _ in 0..<60 {
-            if currentKeyboardLayout() == targetLayout {
-                rememberRequestedLayout(targetLayout)
-                return
-            }
+            if currentKeyboardLayout() == targetLayout { return }
             usleep(1_000)
         }
     }
     throw InputError.keyboardLayoutUnavailable(targetLayout)
-}
-
-private func rememberRequestedLayout(_ layout: String) {
-    keyboardInputSourceCache.lastRequestedLayout = layout
-    keyboardInputSourceCache.lastRequestedAt = ProcessInfo.processInfo.systemUptime
 }
 
 private func keyboardInputSources(for targetLayout: String) -> [TISInputSource] {
@@ -333,7 +306,10 @@ private func keyboardInputSources(for targetLayout: String) -> [TISInputSource] 
     for includeAllInstalled in [false, true] {
         guard let sources = TISCreateInputSourceList(nil, includeAllInstalled)?
             .takeRetainedValue() as? [TISInputSource] else { continue }
-        for source in sources where keyboardLayout(for: source) == targetLayout {
+        for source in sources where
+            isSelectableKeyboardInputSource(source) &&
+            keyboardLayout(for: source) == targetLayout
+        {
             let identifier = inputSourceIdentifier(source)
             if identifiers.insert(identifier).inserted {
                 matches.append(source)
@@ -345,7 +321,10 @@ private func keyboardInputSources(for targetLayout: String) -> [TISInputSource] 
     }
     let language = targetLayout == "ru" ? "ru" : "en"
     if let languageSource = TISCopyInputSourceForLanguage(language as CFString)?
-        .takeRetainedValue(), keyboardLayout(for: languageSource) == targetLayout {
+        .takeRetainedValue(),
+        isSelectableKeyboardInputSource(languageSource),
+        keyboardLayout(for: languageSource) == targetLayout
+    {
         let identifier = inputSourceIdentifier(languageSource)
         if identifiers.insert(identifier).inserted {
             matches.append(languageSource)
@@ -353,6 +332,32 @@ private func keyboardInputSources(for targetLayout: String) -> [TISInputSource] 
     }
     keyboardInputSourceCache.values[targetLayout] = matches
     return matches
+}
+
+private func isSelectableKeyboardInputSource(_ source: TISInputSource) -> Bool {
+    guard
+        let categoryPointer = TISGetInputSourceProperty(
+            source,
+            kTISPropertyInputSourceCategory
+        ),
+        let selectablePointer = TISGetInputSourceProperty(
+            source,
+            kTISPropertyInputSourceIsSelectCapable
+        ),
+        let enabledPointer = TISGetInputSourceProperty(
+            source,
+            kTISPropertyInputSourceIsEnabled
+        )
+    else { return false }
+    let category = Unmanaged<CFString>.fromOpaque(categoryPointer)
+        .takeUnretainedValue()
+    let selectable = Unmanaged<CFBoolean>.fromOpaque(selectablePointer)
+        .takeUnretainedValue()
+    let enabled = Unmanaged<CFBoolean>.fromOpaque(enabledPointer)
+        .takeUnretainedValue()
+    return category == kTISCategoryKeyboardInputSource &&
+        CFBooleanGetValue(selectable) &&
+        CFBooleanGetValue(enabled)
 }
 
 private func inputSourceIdentifier(_ source: TISInputSource) -> String {

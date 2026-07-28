@@ -409,11 +409,15 @@ insertion rule unexpectedly enabling or disabling key observation.
 The keyboard hook now derives `Shift+Option` from tracked physical modifier
 state, consumes both releases after a chord, and keeps standalone Option-tap
 correction isolated from layout switching. The post-switch guard was reduced to
-one frame. The native helper remembers its most recently requested layout for a
-short reconciliation window because `TISSelectInputSource` can succeed before
-macOS reports the new source. A ten-request rapid-toggle test now alternates
-Russian and English without skipped calls.
+one frame. The native helper filters Carbon sources to enabled, select-capable
+keyboard inputs and waits until macOS reports the requested source before
+acknowledging it. This avoids mistaking English-language auxiliary services for
+the ABC layout. A four-request system-level test confirms the actual layout,
+not only helper responses, alternates Russian and English and is restored at
+the end. A standalone Option tap is now word-only and cannot invoke selected-
+text clipboard or replacement operations when no buffered word exists.
 
-Reason: the previous independent event flags, 80 ms cooldown and asynchronous
-input-source observation could make a valid chord start manual correction or
-request the same layout twice, producing the visible every-other-press failure.
+Reason: the previous independent event flags and 80 ms cooldown could make a
+valid chord start manual correction, while the unfiltered source list could
+report successful English selection without changing the typing layout. The
+selection fallback also made an accidental Option tap too destructive.

@@ -153,6 +153,18 @@ describe('KeyboardLayoutCorrectionService', () => {
     )
   })
 
+  it('is a no-op when a modifier tap has no buffered unfinished word', async () => {
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+
+    await expect(service.correctPendingWord()).resolves.toBe(false)
+    expect(replaceRecentText).not.toHaveBeenCalled()
+  })
+
   it('discards the pending word when a different command such as Select All is used', async () => {
     vi.useFakeTimers()
     const replaceRecentText = vi.fn(async () => undefined)

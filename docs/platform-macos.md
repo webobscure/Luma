@@ -54,12 +54,11 @@ native helper. It does not require the macOS “next input source” shortcut to
 enabled. An older development helper falls back to the configured macOS symbolic
 shortcut without changing preferences or input state.
 The helper resolves and caches enabled input sources during background prewarm;
-`toggle-layout` performs one native request and returns immediately after
-`TISSelectInputSource` succeeds. Because macOS publishes the newly selected
-source asynchronously, the helper also remembers a recent requested source and
-alternates from that value during rapid repeated toggles. This prevents two
-consecutive requests from selecting the same layout while the system still
-reports the previous one.
+`toggle-layout` considers only enabled, select-capable keyboard sources. This
+excludes English-language services such as Character Palette and PressAndHold
+that Carbon can accept without changing the typing layout. The helper polls for
+the actual target source before acknowledging each request, so a successful
+response means the system layout really changed.
 
 `Shift+Option` is a modifier-only shortcut and therefore cannot be registered
 with Electron `globalShortcut`. It is captured and executed by the same bounded
@@ -83,6 +82,9 @@ The shortcut capture also accepts a single `LeftOption` or `RightOption` on key
 release. A modifier tap is cancelled when another key or the mouse is used. If
 the chosen modifier is also the hold-to-talk key, release before 220 ms invokes
 correction; holding beyond that threshold starts dictation and release stops it.
+The single-modifier gesture is intentionally limited to a buffered unfinished
+word. If no such word exists it is a no-op and never enters selected-text Copy,
+clipboard or replacement flows.
 
 Build both helpers with `npm run build:macos-asr`. The build script accepts
 `CURE_VOICER_MACOS_SDK=/path/to/MacOSX.sdk` and retries versioned Command Line

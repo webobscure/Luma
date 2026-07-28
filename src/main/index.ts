@@ -1471,6 +1471,18 @@ function requestManualKeyboardLayoutCorrection(): void {
   })
 }
 
+function requestPendingWordKeyboardLayoutCorrection(): void {
+  // A single-modifier tap must never fall back to selection acquisition: that
+  // path emits Copy and replacement shortcuts and is too destructive for an
+  // easy-to-hit gesture. With no buffered unfinished word this is a safe no-op.
+  void keyboardLayoutCorrection.correctPendingWord().catch((error) => {
+    console.warn(
+      'Pending word keyboard layout correction failed',
+      error instanceof Error ? `${error.name}: ${error.message}` : 'UnknownError'
+    )
+  })
+}
+
 function setHotkeyCapture(active: boolean): void {
   if (hotkeyCaptureSafetyTimer) clearTimeout(hotkeyCaptureSafetyTimer)
   hotkeyCaptureSafetyTimer = null
@@ -1560,7 +1572,7 @@ function handleManualCorrectionModifierKeyUp(event: UiohookKeyboardEvent): boole
     holdKeyPressed = false
     sendRecordingCommand('stop')
   } else if (!used) {
-    requestManualKeyboardLayoutCorrection()
+    requestPendingWordKeyboardLayoutCorrection()
   }
   return true
 }
