@@ -32,6 +32,28 @@ describe('keyboard layout correction', () => {
     })
   })
 
+  it('corrects representative high-frequency Russian words', () => {
+    const examples = new Map([
+      ['cgfcb,j', 'спасибо'],
+      ['gj;fkeqcnf', 'пожалуйста'],
+      ['gjyzk', 'понял'],
+      ['hf,jnftn', 'работает'],
+      ['ghjdthbnm', 'проверить'],
+      ['bcghfdbnm', 'исправить'],
+      ['rjytxyj', 'конечно'],
+      ['ghfdbkmyj', 'правильно']
+    ])
+    for (const [typed, replacement] of examples) {
+      expect(findLayoutCorrection(physicalWord(typed), 'en')?.replacement).toBe(replacement)
+    }
+  })
+
+  it('keeps representative common English words in the English layout', () => {
+    for (const word of ['always', 'another', 'because', 'possible', 'problem', 'today']) {
+      expect(findLayoutCorrection(physicalWord(word), 'en')).toBeNull()
+    }
+  })
+
   it('corrects an English word typed with the Russian layout', () => {
     const strokes = physicalWord('hello')
     expect(wordForLayout(strokes, 'ru')).toBe('руддщ')

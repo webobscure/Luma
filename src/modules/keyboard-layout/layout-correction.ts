@@ -1,4 +1,5 @@
 import { technicalEnglishWords } from './technical-dictionary'
+import { commonEnglishWords, commonRussianWords } from './common-language-words'
 
 export type SupportedKeyboardLayout = 'en' | 'ru'
 
@@ -39,25 +40,8 @@ const shiftedCharacters: Readonly<Partial<Record<SupportedKeyboardLayout, Readon
 const englishToRussianCharacters = createLayoutCharacterMap('en', 'ru')
 const russianToEnglishCharacters = createLayoutCharacterMap('ru', 'en')
 
-const englishWords = new Set([
-  'a', 'about', 'add', 'after', 'all', 'also', 'and', 'app', 'are', 'as', 'at', 'be', 'before',
-  'but', 'by', 'can', 'client', 'code', 'controller', 'create', 'data', 'do', 'endpoint', 'error',
-  'fetch', 'file', 'for', 'from', 'function', 'get', 'good', 'has', 'have', 'hello', 'how', 'i',
-  'if', 'in', 'into', 'is', 'it', 'key', 'layout', 'local', 'make', 'message', 'new', 'not', 'of',
-  'on', 'or', 'please', 'query', 'react', 'return', 'set', 'signal', 'storage', 'text', 'that',
-  'the', 'this', 'to', 'type', 'typescript', 'use', 'user', 'was', 'we', 'what', 'when', 'with',
-  'word', 'work', 'yes', 'you', 'your',
-  ...technicalEnglishWords
-])
-
-const russianWords = new Set([
-  'а', 'будет', 'без', 'был', 'было', 'в', 'вам', 'вас', 'вот', 'все', 'всего', 'вы',
-  'да', 'давай', 'дела', 'для', 'до', 'добавь', 'его', 'если', 'есть', 'еще', 'и', 'из',
-  'или', 'к', 'как', 'клавиатура', 'когда', 'который', 'можем', 'можно', 'мы', 'на', 'надо', 'не',
-  'но', 'новый', 'нужно', 'о', 'он', 'она', 'оно', 'от', 'отлично', 'по', 'пока', 'потом', 'почему',
-  'привет', 'приложение', 'с', 'сейчас', 'сделай', 'собрать', 'так', 'текст', 'то', 'только', 'тут', 'ты', 'у',
-  'уже', 'хорошо', 'хочу', 'что', 'чтобы', 'это', 'этот', 'я'
-])
+const englishWords = new Set([...commonEnglishWords, ...technicalEnglishWords])
+const russianWords = commonRussianWords
 
 const englishNgrams = ['th', 'he', 'in', 'er', 'an', 're', 'on', 'at', 'en', 'nd', 'ti', 'es', 'or', 'te', 'of']
 const russianNgrams = ['ст', 'но', 'ен', 'то', 'на', 'ов', 'ни', 'ра', 'во', 'ко', 'пр', 'по', 'ет', 'ть', 'ог']

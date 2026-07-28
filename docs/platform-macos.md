@@ -47,6 +47,9 @@ helper is prewarmed at startup, and physical replacement events use a 1 ms
 spacing to keep AppKit reliable without visible replay. Language
 selection itself uses deterministic keyboard mapping, dictionaries and
 character n-grams; no LLM is placed on this latency-sensitive path.
+The bundled general vocabulary contains balanced high-frequency Russian and
+English sets. Both sets are evaluated before replacement so broader Russian
+coverage does not cause valid common English input to be rewritten.
 Developer vocabulary is maintained separately from general language words and
 covers common Node.js package scripts plus Laravel, Yii, React and Vue CLI/API
 terms. This allows phrases such as `тзь кгт вум` and `тзь кгт вшые` to be

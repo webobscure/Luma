@@ -437,3 +437,14 @@ natural-language n-gram model despite being unambiguous developer commands. A
 curated deterministic dictionary is faster and safer than adding an LLM to the
 global keyboard hook, while event-based invalidation makes the manual gesture
 consistent without retaining stale text across user actions.
+
+### 2026-07-28 — balanced common-word vocabulary
+
+Replaced the small inline word samples with bundled high-frequency dictionaries
+containing 273 Russian and 262 English words. Representative everyday Russian
+words have wrong-layout regression coverage, while common English words are
+verified to remain unchanged.
+
+Reason: adding reported Russian words one at a time does not produce useful
+automatic correction. Expanding only Russian would also increase false
+positives, so source- and target-language vocabularies must remain balanced.
