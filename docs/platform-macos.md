@@ -47,6 +47,10 @@ helper is prewarmed at startup, and physical replacement events use a 1 ms
 spacing to keep AppKit reliable without visible replay. Language
 selection itself uses deterministic keyboard mapping, dictionaries and
 character n-grams; no LLM is placed on this latency-sensitive path.
+Developer vocabulary is maintained separately from general language words and
+covers common Node.js package scripts plus Laravel, Yii, React and Vue CLI/API
+terms. This allows phrases such as `тзь кгт вум` and `тзь кгт вшые` to be
+corrected locally to `npm run dev` and `npm run dist` without inference latency.
 
 The configurable `keyboard.switch-layout` action reads the active Russian or
 English source and selects the other source directly through the persistent
@@ -83,8 +87,10 @@ release. A modifier tap is cancelled when another key or the mouse is used. If
 the chosen modifier is also the hold-to-talk key, release before 220 ms invokes
 correction; holding beyond that threshold starts dictation and release stops it.
 The single-modifier gesture is intentionally limited to a buffered unfinished
-word. If no such word exists it is a no-op and never enters selected-text Copy,
-clipboard or replacement flows.
+word. The word remains available until a real input, navigation, mouse or
+application-context action invalidates it; it no longer expires based on how
+quickly the user presses Option. If no such word exists the gesture is a no-op
+and never enters selected-text Copy, clipboard or replacement flows.
 
 Build both helpers with `npm run build:macos-asr`. The build script accepts
 `CURE_VOICER_MACOS_SDK=/path/to/MacOSX.sdk` and retries versioned Command Line

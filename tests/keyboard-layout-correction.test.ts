@@ -46,6 +46,12 @@ describe('keyboard layout correction', () => {
       .toBe('текста')
   })
 
+  it('recognizes common developer commands typed with the Russian layout', () => {
+    for (const command of ['npm', 'run', 'dev', 'dist', 'artisan', 'yii', 'node.js', 'useeffect', 'vue']) {
+      expect(findLayoutCorrection(physicalWord(command), 'ru')?.replacement).toBe(command)
+    }
+  })
+
   it('treats punctuation-position keys as Russian letters when appropriate', () => {
     const strokes = physicalWord('cj,hfnm')
     expect(wordForLayout(strokes, 'en')).toBe('cj,hfnm')

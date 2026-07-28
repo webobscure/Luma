@@ -3,6 +3,28 @@ import type { UiohookKeyboardEvent } from 'uiohook-napi'
 import { KeyboardLayoutCorrectionService } from '../src/main/services/keyboard-layout-correction'
 
 describe('KeyboardLayoutCorrectionService', () => {
+  it.each(['npm run dev', 'npm run dist'])(
+    'corrects the developer command %s typed with the Russian layout',
+    async (command) => {
+      vi.useFakeTimers()
+      const replaceRecentText = vi.fn(async () => undefined)
+      const service = new KeyboardLayoutCorrectionService(
+        { getActiveKeyboardLayout: async () => 'ru', replaceRecentText },
+        { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+        99
+      )
+
+      for (const character of command) service.observe(asciiEvent(character))
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(replaceRecentText).toHaveBeenCalledWith(
+        command.length,
+        command,
+        expect.objectContaining({ targetLayout: 'en', expectedProcessId: 42 })
+      )
+    }
+  )
+
   it('corrects the reported phrase after rapid typing without requiring a trailing space', async () => {
     vi.useFakeTimers()
     const replaceRecentText = vi.fn(async () => undefined)
@@ -145,6 +167,8 @@ describe('KeyboardLayoutCorrectionService', () => {
     service.observe({ ...event(3675), metaKey: true })
     service.observe({ ...event(42), metaKey: true, shiftKey: true })
 
+    await vi.advanceTimersByTimeAsync(5_000)
+
     await expect(service.correctPendingWord()).resolves.toBe(true)
     expect(replaceRecentText).toHaveBeenCalledWith(
       6,
@@ -197,4 +221,17 @@ function event(keycode: number): UiohookKeyboardEvent {
     metaKey: false,
     shiftKey: false
   }
+}
+
+const asciiKeycodes: Readonly<Record<string, number>> = {
+  q: 16, w: 17, e: 18, r: 19, t: 20, y: 21, u: 22, i: 23, o: 24, p: 25,
+  a: 30, s: 31, d: 32, f: 33, g: 34, h: 35, j: 36, k: 37, l: 38,
+  z: 44, x: 45, c: 46, v: 47, b: 48, n: 49, m: 50
+}
+
+function asciiEvent(character: string): UiohookKeyboardEvent {
+  if (character === ' ') return event(57)
+  const keycode = asciiKeycodes[character]
+  if (!keycode) throw new Error(`Missing keycode for ${character}`)
+  return event(keycode)
 }

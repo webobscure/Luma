@@ -27,7 +27,6 @@ interface PendingWordSnapshot {
   strokes: PhysicalKeyStroke[]
   contextPromise: ReturnType<ActiveApplicationProvider['getActiveApplication']>
   layoutPromise: ReturnType<KeyboardCorrectionInput['getActiveKeyboardLayout']>
-  capturedAt: number
 }
 
 export interface KeyboardCorrectionApplicationPolicy {
@@ -237,8 +236,7 @@ export class KeyboardLayoutCorrectionService {
     return {
       strokes: [...this.strokes],
       contextPromise: this.contextPromise,
-      layoutPromise: this.layoutPromise,
-      capturedAt: Date.now()
+      layoutPromise: this.layoutPromise
     }
   }
 
@@ -248,12 +246,7 @@ export class KeyboardLayoutCorrectionService {
   }
 
   private validRecentPendingWord(): PendingWordSnapshot | null {
-    const pending = this.recentPendingWord
-    if (!pending || Date.now() - pending.capturedAt > 1_500) {
-      this.recentPendingWord = null
-      return null
-    }
-    return pending
+    return this.recentPendingWord
   }
 
   private async correct(

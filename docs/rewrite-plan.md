@@ -421,3 +421,19 @@ Reason: the previous independent event flags and 80 ms cooldown could make a
 valid chord start manual correction, while the unfiltered source list could
 report successful English selection without changing the typing layout. The
 selection fallback also made an accidental Option tap too destructive.
+
+### 2026-07-28 — developer command correction
+
+Added an isolated technical dictionary for common Node.js package scripts and
+Laravel, Yii, React and Vue commands, generators, libraries and API identifiers.
+The exact reported phrases `тзь кгт вум` and `тзь кгт вшые` now have phrase-level
+regression coverage and resolve locally to `npm run dev` and `npm run dist`.
+Manual Option correction no longer expires its safely buffered unfinished word
+after 1.5 seconds; normal typing, navigation, mouse input and context changes
+still invalidate the buffer.
+
+Reason: technical tokens such as `npm`, `dev` and `dist` score poorly in a
+natural-language n-gram model despite being unambiguous developer commands. A
+curated deterministic dictionary is faster and safer than adding an LLM to the
+global keyboard hook, while event-based invalidation makes the manual gesture
+consistent without retaining stale text across user actions.

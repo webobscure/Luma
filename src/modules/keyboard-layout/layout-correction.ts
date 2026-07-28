@@ -1,3 +1,5 @@
+import { technicalEnglishWords } from './technical-dictionary'
+
 export type SupportedKeyboardLayout = 'en' | 'ru'
 
 export interface PhysicalKeyStroke {
@@ -44,7 +46,8 @@ const englishWords = new Set([
   'if', 'in', 'into', 'is', 'it', 'key', 'layout', 'local', 'make', 'message', 'new', 'not', 'of',
   'on', 'or', 'please', 'query', 'react', 'return', 'set', 'signal', 'storage', 'text', 'that',
   'the', 'this', 'to', 'type', 'typescript', 'use', 'user', 'was', 'we', 'what', 'when', 'with',
-  'word', 'work', 'yes', 'you', 'your'
+  'word', 'work', 'yes', 'you', 'your',
+  ...technicalEnglishWords
 ])
 
 const russianWords = new Set([
