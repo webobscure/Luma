@@ -55,14 +55,21 @@ enabled. An older development helper falls back to the configured macOS symbolic
 shortcut without changing preferences or input state.
 The helper resolves and caches enabled input sources during background prewarm;
 `toggle-layout` performs one native request and returns immediately after
-`TISSelectInputSource` succeeds.
+`TISSelectInputSource` succeeds. Because macOS publishes the newly selected
+source asynchronously, the helper also remembers a recent requested source and
+alternates from that value during rapid repeated toggles. This prevents two
+consecutive requests from selecting the same layout while the system still
+reports the previous one.
 
 `Shift+Option` is a modifier-only shortcut and therefore cannot be registered
 with Electron `globalShortcut`. It is captured and executed by the same bounded
 global keyboard hook used for hold-to-talk and keyboard correction, with a latch
 that permits only one layout change per press. Accessibility permission is
-required. Synthetic layout-switch events are ignored while the system chord is
-being emitted, preventing recursion.
+required. The hook tracks physically pressed modifiers instead of relying on
+event flags that macOS may update out of order. Once modifiers form a chord,
+their releases are consumed so `Option` cannot also trigger the separate manual
+correction action. Synthetic layout-switch events are ignored while the system
+chord is being emitted, preventing recursion.
 
 Manual layout correction is registered as
 `keyboard.correct-selection-or-word` (`Command+Shift+L` by default). The

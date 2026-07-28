@@ -41,6 +41,7 @@
     "src/main/services/signed-update-service.ts",
     "src/main/services/keyboard-layout-correction.ts",
     "src/main/services/mac-input-helper-client.ts",
+    "src/main/services/modifier-gesture-state.ts",
     "src/main/services/safe-keyboard-correction-input.ts",
     "src/main/services/uiohook-accelerator.ts",
     "src/main/security/**/*.ts"

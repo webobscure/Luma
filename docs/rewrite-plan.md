@@ -403,3 +403,17 @@ denylist. Protected fields and Cure Voicer itself remain unconditionally blocked
 Reason: insertion policy and global keyboard observation are different security
 boundaries. Separate preferences make the behavior understandable and avoid an
 insertion rule unexpectedly enabling or disabling key observation.
+
+### 2026-07-28 — reliable rapid modifier layout switching
+
+The keyboard hook now derives `Shift+Option` from tracked physical modifier
+state, consumes both releases after a chord, and keeps standalone Option-tap
+correction isolated from layout switching. The post-switch guard was reduced to
+one frame. The native helper remembers its most recently requested layout for a
+short reconciliation window because `TISSelectInputSource` can succeed before
+macOS reports the new source. A ten-request rapid-toggle test now alternates
+Russian and English without skipped calls.
+
+Reason: the previous independent event flags, 80 ms cooldown and asynchronous
+input-source observation could make a valid chord start manual correction or
+request the same layout twice, producing the visible every-other-press failure.

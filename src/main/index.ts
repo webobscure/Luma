@@ -82,6 +82,10 @@ import {
 import { convertTextKeyboardLayout } from '../modules/keyboard-layout/layout-correction'
 import { matchesUiohookAccelerator } from './services/uiohook-accelerator'
 import {
+  isModifierKeyCode,
+  ModifierGestureState
+} from './services/modifier-gesture-state'
+import {
   defaultShortcutBindings,
   migrateShortcutBindings,
   SHORTCUT_DEFAULTS_VERSION
@@ -209,6 +213,7 @@ let hotkeyCaptureSafetyTimer: ReturnType<typeof setTimeout> | null = null
 let shortcutConflicts: string[] = []
 let modifierLayoutShortcutLatched = false
 let keyboardLayoutShortcutSuspended = false
+const modifierGestureState = new ModifierGestureState()
 let manualCorrectionModifierPressed: number | null = null
 let manualCorrectionModifierUsed = false
 let manualCorrectionModifierStartedDictation = false
@@ -1164,11 +1169,15 @@ function sendRecordingCommand(command: 'toggle' | 'start' | 'stop'): void {
 }
 
 function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
+  const modifierGesture = modifierGestureState.keyDown(event.keycode)
+  if (modifierGesture.chordStarted) cancelManualCorrectionModifierTap()
   if (handleModifierLayoutShortcut(event)) {
+    modifierGestureState.consumePressed()
     cancelManualCorrectionModifierTap()
     keyboardLayoutCorrection.reset()
     return
   }
+  if (modifierGesture.consumed || modifierGestureState.isConsumed(event.keycode)) return
   if (handleManualCorrectionModifierKeyDown(event)) return
   if (matchesUiohookAccelerator(
     preferences.shortcutBindings['keyboard.correct-selection-or-word'] ?? '',
@@ -1194,8 +1203,10 @@ function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
 }
 
 function handleGlobalKeyUp(event: UiohookKeyboardEvent): void {
-  if (isModifierKeyCode(event.keycode)) modifierLayoutShortcutLatched = false
+  const modifierGesture = modifierGestureState.keyUp(event.keycode)
+  if (modifierGesture.allReleased) modifierLayoutShortcutLatched = false
   if (handleManualCorrectionModifierKeyUp(event)) return
+  if (modifierGesture.consumed) return
   if (isTextInsertionInProgress()) return
   if (!productModeHasDictation(preferences.productMode)) return
   if (event.keycode !== activeHoldKeyCode || !holdKeyPressed) return
@@ -1329,7 +1340,10 @@ async function withKeyboardLayoutShortcutSuspended<Result>(
   try {
     return await operation()
   } finally {
-    await new Promise<void>((resolve) => setTimeout(resolve, 80))
+    // The native helper has completed its input-source request by this point.
+    // Keep only a single-frame guard against observing our own fallback events;
+    // a longer cooldown drops intentional rapid modifier chords.
+    await new Promise<void>((resolve) => setTimeout(resolve, 12))
     keyboardLayoutShortcutSuspended = false
     if (
       accelerator &&
@@ -1483,6 +1497,7 @@ function isGlobalInputAvailable(): boolean {
 function stopKeyboardHook(): void {
   holdKeyPressed = false
   modifierLayoutShortcutLatched = false
+  modifierGestureState.reset()
   resetManualCorrectionModifierState()
   keyboardLayoutCorrection.reset()
   uIOhook.removeListener('keydown', handleGlobalKeyDown)
@@ -1592,7 +1607,7 @@ function handleModifierLayoutShortcut(event: UiohookKeyboardEvent): boolean {
   const shortcut = parseModifierOnlyShortcut(
     preferences.shortcutBindings['keyboard.switch-layout'] ?? ''
   )
-  if (!shortcut || !matchesModifierShortcut(shortcut, modifierEventAfterKeyDown(event))) {
+  if (!shortcut || !matchesModifierShortcut(shortcut, modifierGestureState.modifiers())) {
     return false
   }
   modifierLayoutShortcutLatched = true
@@ -1602,27 +1617,6 @@ function handleModifierLayoutShortcut(event: UiohookKeyboardEvent): boolean {
   }
   requestKeyboardLayoutSwitch()
   return true
-}
-
-function modifierEventAfterKeyDown(event: UiohookKeyboardEvent): UiohookKeyboardEvent {
-  return {
-    ...event,
-    altKey: event.altKey || event.keycode === UiohookKey.Alt || event.keycode === UiohookKey.AltRight,
-    ctrlKey: event.ctrlKey || event.keycode === UiohookKey.Ctrl || event.keycode === UiohookKey.CtrlRight,
-    metaKey: event.metaKey || event.keycode === UiohookKey.Meta || event.keycode === UiohookKey.MetaRight,
-    shiftKey: event.shiftKey || event.keycode === UiohookKey.Shift || event.keycode === UiohookKey.ShiftRight
-  }
-}
-
-function isModifierKeyCode(keycode: number): boolean {
-  return keycode === UiohookKey.Alt ||
-    keycode === UiohookKey.AltRight ||
-    keycode === UiohookKey.Ctrl ||
-    keycode === UiohookKey.CtrlRight ||
-    keycode === UiohookKey.Meta ||
-    keycode === UiohookKey.MetaRight ||
-    keycode === UiohookKey.Shift ||
-    keycode === UiohookKey.ShiftRight
 }
 
 function holdKeyCode(key: HoldKey): number {
