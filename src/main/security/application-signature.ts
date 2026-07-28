@@ -8,9 +8,23 @@ export async function isCurrentApplicationSigned(): Promise<boolean> {
   if (process.platform === 'darwin') {
     const appBundle = applicationBundleFromExecutable(process.execPath)
     if (!appBundle) return false
-    return execFileAsync('/usr/bin/codesign', ['--verify', '--deep', '--strict', appBundle], {
-      timeout: 10_000
-    }).then(() => true, () => false)
+    try {
+      await execFileAsync('/usr/bin/codesign', ['--verify', '--deep', '--strict', appBundle], {
+        timeout: 10_000
+      })
+      const identity = await execFileAsync(
+        '/usr/bin/codesign',
+        ['--display', '--verbose=4', appBundle],
+        { timeout: 10_000 }
+      )
+      // `codesign --verify` also accepts ad-hoc signatures. Only a Developer ID
+      // identity can participate in the notarized production update channel.
+      return `${identity.stdout}\n${identity.stderr}`
+        .split('\n')
+        .some((line) => line.startsWith('Authority=Developer ID Application:'))
+    } catch {
+      return false
+    }
   }
   if (process.platform === 'win32') {
     const command = [

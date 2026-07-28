@@ -104,6 +104,7 @@ const rendererPolicy = new RendererPolicy({
   developmentUrl: process.env.ELECTRON_RENDERER_URL
 })
 const defaultAccelerator = 'CommandOrControl+Shift+Space'
+const releasesPageUrl = 'https://github.com/webobscure/cure-voicer/releases'
 const defaultHoldKey: HoldKey =
   process.platform === 'darwin' ? 'right-option' : 'right-control'
 const MANUAL_MODIFIER_HOLD_DELAY_MS = 220
@@ -192,7 +193,9 @@ let secretVault: SecretVault | null = null
 const updateService = new SignedUpdateService(
   electronUpdater.autoUpdater,
   async () => app.isPackaged && isCurrentApplicationSigned(),
-  new StructuredLogger('updates', new ConsoleDiagnosticSink())
+  new StructuredLogger('updates', new ConsoleDiagnosticSink()),
+  undefined,
+  () => app.getVersion()
 )
 let isQuitting = false
 let applicationResourcesDisposed = false
@@ -451,6 +454,14 @@ function rebuildTrayMenu(appTray = tray): void {
   }
 
   const dictationEnabled = productModeHasDictation(preferences.productMode)
+  const updateStatus = updateService.currentStatus
+  const updateLabel = updateStatus.state === 'downloaded'
+    ? `Установить обновление${updateStatus.availableVersion ? ` ${updateStatus.availableVersion}` : ''}…`
+    : updateStatus.state === 'checking'
+      ? 'Проверяю обновления…'
+      : updateStatus.state === 'downloading'
+        ? `Загрузка обновления ${Math.round(updateStatus.progress ?? 0)}%…`
+        : 'Проверить обновления…'
   trayMenu = Menu.buildFromTemplate([
     {
       label: preferences.onboardingCompleted && !dictationEnabled
@@ -467,6 +478,18 @@ function rebuildTrayMenu(appTray = tray): void {
     },
     { type: 'separator' },
     { label: 'Настройки…', click: () => showWindow() },
+    {
+      label: updateLabel,
+      enabled: updateStatus.state !== 'checking' && updateStatus.state !== 'downloading',
+      click: () => {
+        if (updateStatus.state === 'downloaded') {
+          void confirmAndInstallUpdate()
+          return
+        }
+        showWindow('clipboard')
+        void updateService.checkForUpdates()
+      }
+    },
     {
       label: 'Выйти',
       click: quitApplication
@@ -499,6 +522,26 @@ function registerIpc(): void {
   ipcMain.handle(IPC.getOverlayInfo, (event) => {
     assertOverlaySender(event)
     return { preferences }
+  })
+
+  ipcMain.handle(IPC.getUpdateStatus, (event) => {
+    assertSettingsSender(event)
+    return updateService.currentStatus
+  })
+
+  ipcMain.handle(IPC.checkForUpdates, async (event) => {
+    assertSettingsSender(event)
+    return updateService.checkForUpdates()
+  })
+
+  ipcMain.handle(IPC.installUpdate, (event) => {
+    assertSettingsSender(event)
+    return updateService.installDownloadedUpdate()
+  })
+
+  ipcMain.handle(IPC.openReleasesPage, async (event) => {
+    assertSettingsSender(event)
+    await shell.openExternal(releasesPageUrl)
   })
 
   ipcMain.handle(IPC.setRecordingState, (event, state: RecordingState) => {
@@ -685,6 +728,7 @@ function registerIpc(): void {
     IPC.updatePreferences,
     async (event, patch: Partial<AppPreferences>) => {
       assertSettingsSender(event)
+      const automaticUpdatesPreviouslyEnabled = preferences.automaticUpdatesEnabled
       preferences = await applyPreferencePatch(legacyPreferencesPatchSchema.parse(patch))
       applyVoiceCommandPreferences()
       clipboardHistory = preferences.clipboardHistoryEnabled
@@ -694,6 +738,9 @@ function registerIpc(): void {
       overlayWindow?.webContents.send(IPC.overlayPreferencesChanged, preferences)
       updateOverlayState(currentState)
       rebuildTrayMenu()
+      if (automaticUpdatesPreviouslyEnabled !== preferences.automaticUpdatesEnabled) {
+        void updateService.start(preferences.automaticUpdatesEnabled)
+      }
       return preferences
     }
   )
@@ -2350,6 +2397,27 @@ function showWindow(pane?: string): void {
   if (pane) window.webContents.send(IPC.settingsNavigate, pane)
 }
 
+async function confirmAndInstallUpdate(): Promise<void> {
+  const status = updateService.currentStatus
+  if (status.state !== 'downloaded') return
+  const options: MessageBoxOptions = {
+    type: 'info',
+    buttons: ['Позже', 'Перезапустить и установить'],
+    defaultId: 1,
+    cancelId: 0,
+    noLink: true,
+    title: 'Обновление Cure Voicer',
+    message: status.availableVersion
+      ? `Версия ${status.availableVersion} готова к установке.`
+      : 'Обновление готово к установке.',
+    detail: 'Приложение закроется, установит обновление и запустится снова.'
+  }
+  const result = mainWindow
+    ? await dialog.showMessageBox(mainWindow, options)
+    : await dialog.showMessageBox(options)
+  if (result.response === 1) updateService.installDownloadedUpdate()
+}
+
 function quitApplication(): void {
   if (isQuitting) return
   isQuitting = true
@@ -2419,6 +2487,12 @@ registerApplicationLifecycle({
     )
 
     registerIpc()
+    updateService.subscribe((status) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC.updateStatusChanged, status)
+      }
+      rebuildTrayMenu()
+    })
     smartCorrectionService.onStatusChanged((status) => {
       if (!mainWindow || mainWindow.isDestroyed()) return
       mainWindow.webContents.send(IPC.smartCorrectionStatusChanged, status)

@@ -6,6 +6,7 @@ import type {
   InternalEditorPayload,
   ClipboardHistoryItem,
   TextTemplate,
+  UpdateStatus,
   TransformTextRequest,
   TransformTextResponse
 } from '../../../shared/contracts'
@@ -54,6 +55,11 @@ export interface DesktopClient {
   getDiagnosticReport(): Promise<DiagnosticReport>
   copyDiagnosticReport(): Promise<void>
   deleteAllUserData(): Promise<void>
+  getUpdateStatus(): Promise<UpdateStatus>
+  checkForUpdates(): Promise<UpdateStatus>
+  installUpdate(): Promise<boolean>
+  openReleasesPage(): Promise<void>
+  onUpdateStatusChanged(callback: (status: UpdateStatus) => void): () => void
 }
 
 export class ElectronDesktopClient implements DesktopClient {
@@ -200,5 +206,25 @@ export class ElectronDesktopClient implements DesktopClient {
 
   deleteAllUserData(): Promise<void> {
     return this.api.deleteAllUserData()
+  }
+
+  getUpdateStatus(): Promise<UpdateStatus> {
+    return this.api.getUpdateStatus()
+  }
+
+  checkForUpdates(): Promise<UpdateStatus> {
+    return this.api.checkForUpdates()
+  }
+
+  installUpdate(): Promise<boolean> {
+    return this.api.installUpdate()
+  }
+
+  openReleasesPage(): Promise<void> {
+    return this.api.openReleasesPage()
+  }
+
+  onUpdateStatusChanged(callback: (status: UpdateStatus) => void): () => void {
+    return this.api.onUpdateStatusChanged(callback)
   }
 }

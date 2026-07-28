@@ -41,7 +41,12 @@ export const IPC = {
   editorCommand: 'editor:command',
   transformText: 'editor:transform-text',
   insertEditorText: 'editor:insert-text',
-  settingsNavigate: 'settings:navigate'
+  settingsNavigate: 'settings:navigate',
+  getUpdateStatus: 'updates:get-status',
+  checkForUpdates: 'updates:check',
+  installUpdate: 'updates:install',
+  openReleasesPage: 'updates:open-releases-page',
+  updateStatusChanged: 'updates:status-changed'
 } as const
 
 export type RecordingState =
@@ -90,6 +95,25 @@ export interface AsrStatus {
   modelName: string
   modelSizeBytes: number
   error?: string
+}
+
+export type UpdateState =
+  | 'disabled'
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'up-to-date'
+  | 'error'
+
+export interface UpdateStatus {
+  state: UpdateState
+  currentVersion: string
+  availableVersion?: string
+  progress?: number
+  reason?: 'disabled-by-user' | 'unsigned-or-development-build'
+  errorCode?: 'UPDATE_CHECK_FAILED' | 'UPDATE_OPERATION_FAILED'
 }
 
 export type HoldKey =
@@ -298,6 +322,10 @@ export interface CureVoicerApi {
   copyText(text: string): Promise<void>
   prepareAsr(): Promise<AsrStatus>
   prepareSmartCorrection(): Promise<SmartCorrectionStatus>
+  getUpdateStatus(): Promise<UpdateStatus>
+  checkForUpdates(): Promise<UpdateStatus>
+  installUpdate(): Promise<boolean>
+  openReleasesPage(): Promise<void>
   beginOverlayDrag(): void
   endOverlayDrag(): void
   showOverlayMenu(): void
@@ -310,6 +338,7 @@ export interface CureVoicerApi {
     callback: (status: SmartCorrectionStatus) => void
   ): () => void
   onAsrStatusChanged(callback: (status: AsrStatus) => void): () => void
+  onUpdateStatusChanged(callback: (status: UpdateStatus) => void): () => void
   onInternalEditorText(callback: (payload: InternalEditorPayload) => void): () => void
   onEditorCommand(callback: (command: EditorCommand) => void): () => void
   transformText(request: TransformTextRequest): Promise<TransformTextResponse>

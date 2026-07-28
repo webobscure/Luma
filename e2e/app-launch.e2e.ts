@@ -180,6 +180,15 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     await expect(page.locator('#templatesReactRoot').getByPlaceholder('Name')).toBeVisible()
     await page.getByRole('button', { name: 'Clipboard and data' }).click()
     await expect(page.locator('#clipboardReactRoot').getByText('Save dictation history')).toBeVisible()
+    await expect(page.locator('#clipboardReactRoot').getByText(
+      'Automatic updates', { exact: true }
+    )).toBeVisible()
+    await expect(page.locator('#clipboardReactRoot').getByText(
+      /Automatic updates are available in signed installed builds/u
+    )).toBeVisible()
+    await expect(page.locator('#clipboardReactRoot').getByRole('button', {
+      name: 'Open GitHub Releases'
+    })).toBeVisible()
     await page.getByRole('button', { name: 'Diagnostics' }).click()
     await expect(page.locator('#diagnosticsReactRoot').getByText('Version', { exact: true })).toBeVisible()
 

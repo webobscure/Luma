@@ -10,6 +10,7 @@ import type {
   PcmRecordingPayload,
   RecordingState,
   SmartCorrectionStatus,
+  UpdateStatus,
   InternalEditorPayload,
   EditorCommand
 } from '../shared/contracts'
@@ -34,7 +35,10 @@ const IPC = {
   copyText: 'settings:copy-text', prepareAsr: 'models:prepare-asr', prepareSmartCorrection: 'models:prepare-smart-correction',
   smartCorrectionStatusChanged: 'models:smart-correction-status-changed', asrStatusChanged: 'models:asr-status-changed',
   internalEditorText: 'editor:open-text', editorCommand: 'editor:command', transformText: 'editor:transform-text',
-  insertEditorText: 'editor:insert-text', settingsNavigate: 'settings:navigate'
+  insertEditorText: 'editor:insert-text', settingsNavigate: 'settings:navigate',
+  getUpdateStatus: 'updates:get-status', checkForUpdates: 'updates:check',
+  installUpdate: 'updates:install', openReleasesPage: 'updates:open-releases-page',
+  updateStatusChanged: 'updates:status-changed'
 } as const
 
 const api: CureVoicerApi = {
@@ -73,6 +77,10 @@ const api: CureVoicerApi = {
   copyText: (text: string) => ipcRenderer.invoke(IPC.copyText, text),
   prepareAsr: () => ipcRenderer.invoke(IPC.prepareAsr),
   prepareSmartCorrection: () => ipcRenderer.invoke(IPC.prepareSmartCorrection),
+  getUpdateStatus: () => ipcRenderer.invoke(IPC.getUpdateStatus),
+  checkForUpdates: () => ipcRenderer.invoke(IPC.checkForUpdates),
+  installUpdate: () => ipcRenderer.invoke(IPC.installUpdate),
+  openReleasesPage: () => ipcRenderer.invoke(IPC.openReleasesPage),
   beginOverlayDrag: () => ipcRenderer.send(IPC.beginOverlayDrag),
   endOverlayDrag: () => ipcRenderer.send(IPC.endOverlayDrag),
   showOverlayMenu: () => ipcRenderer.send(IPC.showOverlayMenu),
@@ -128,6 +136,12 @@ const api: CureVoicerApi = {
       callback(status)
     ipcRenderer.on(IPC.asrStatusChanged, listener)
     return () => ipcRenderer.removeListener(IPC.asrStatusChanged, listener)
+  },
+  onUpdateStatusChanged: (callback: (status: UpdateStatus) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: UpdateStatus): void =>
+      callback(status)
+    ipcRenderer.on(IPC.updateStatusChanged, listener)
+    return () => ipcRenderer.removeListener(IPC.updateStatusChanged, listener)
   },
   onInternalEditorText: (callback: (payload: InternalEditorPayload) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, payload: InternalEditorPayload): void =>

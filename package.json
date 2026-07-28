@@ -23,6 +23,7 @@
     "test": "vitest run",
     "test:smoke": "npm run build && node scripts/smoke-electron.mjs",
     "test:e2e": "npm run build && playwright test --config playwright.config.ts",
+    "release:verify": "node scripts/verify-release-tag.mjs",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "devDependencies": {

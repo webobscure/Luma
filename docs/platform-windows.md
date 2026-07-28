@@ -29,9 +29,10 @@ builds use per-user NSIS and portable x64 targets. Production releases should be
 Authenticode-signed to reduce SmartScreen warnings; SmartScreen reputation
 cannot be bypassed safely in application code.
 
-The Windows workflow passes `WINDOWS_CSC_LINK` and
+The tagged release workflow passes `WINDOWS_CSC_LINK` and
 `WINDOWS_CSC_KEY_PASSWORD` to electron-builder. Tagged production builds should
-configure both repository secrets and verify the resulting signature before
-distribution. Signing establishes publisher identity but does not instantly
-guarantee SmartScreen reputation; EV signing or reputation accumulated over
-time may still be required.
+configure both repository secrets and fail unless every installer has a valid
+Authenticode signature. Install the per-user NSIS `setup.exe` for normal use and
+automatic updates; the portable executable is a manual-update build. Signing
+establishes publisher identity but does not instantly guarantee SmartScreen
+reputation; EV signing or reputation accumulated over time may still be required.

@@ -68,6 +68,33 @@ Run all non-GUI checks:
 npm run check
 ```
 
+## Install as a normal desktop application
+
+On macOS Apple Silicon, create the installer and open the generated DMG:
+
+```bash
+npm ci
+npm run pack:mac
+open release
+```
+
+Open the newly built `Cure-Voicer-<version>-macos-arm64.dmg`, drag **Cure
+Voicer** into **Applications**, launch it from Applications, and
+complete the microphone and Accessibility prompts. Do not run the unpacked app
+from the repository for everyday use: macOS permissions and update identity are
+tied to the installed application bundle.
+
+On Windows x64, download and run the `*-setup.exe` asset from GitHub Releases.
+The NSIS installation is the normal, auto-updatable edition. The portable EXE is
+intended for temporary testing and should be updated manually.
+
+Signed installed builds check the public
+[GitHub Releases page](https://github.com/webobscure/cure-voicer/releases) at
+startup and every six hours. The update downloads in the background; when it is
+ready, choose **Restart and install** under **Settings → Clipboard & data**, or
+use **Install update…** in the tray menu. Development and unsigned local builds
+open GitHub Releases for manual download instead of trusting an unsigned update.
+
 ## Packaging
 
 Build an unsigned macOS Apple Silicon DMG and ZIP:
@@ -83,9 +110,11 @@ An unsigned local build is suitable for testing on the same Mac; distribution
 without Gatekeeper warnings requires the Developer ID and notarization
 credentials described below.
 
-Tagged release builds use `.github/workflows/macos-build.yml` and
-`.github/workflows/windows-build.yml`. Required signing secret names and the
-fail-closed verification steps are documented in
+Tagged releases use the single `.github/workflows/release.yml` workflow. It
+publishes nothing until signed macOS and Windows builds, smoke tests and updater
+metadata have all succeeded. Required signing secret names, the release command
+and fail-closed verification steps are documented in
+[`docs/releasing.md`](docs/releasing.md),
 [`docs/platform-macos.md`](docs/platform-macos.md) and
 [`docs/platform-windows.md`](docs/platform-windows.md).
 

@@ -265,7 +265,7 @@ the same locale preference without adding Node access to its renderer.
 
 ## Stage 8 — hardening, diagnostics and release
 
-Status: **source complete; credential verification pending**
+Status: **source complete; signed release credential verification pending**
 
 - [x] Complete threat model and security documentation.
 - [x] Store API secrets with `safeStorage`; add explicit cloud consent.
@@ -275,6 +275,8 @@ Status: **source complete; credential verification pending**
 - [x] Test packaged macOS/Windows builds and native runtime loading.
 - [x] Configure macOS entitlements/signing/notarization and Windows signing inputs.
 - [x] Add signed auto-update policy with staged rollout and rollback notes.
+- [x] Add typed update lifecycle, settings/tray controls and signed-build guard.
+- [x] Publish both platforms atomically with updater metadata from one tagged workflow.
 - [x] Finish all extension and platform documentation.
 
 The first Electron E2E test caught and fixed a production-only preload failure:

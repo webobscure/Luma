@@ -1,0 +1,171 @@
+name: Signed desktop release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify release tag matches package version
+        run: npm run release:verify -- "$GITHUB_REF_NAME"
+
+  build-macos:
+    needs: verify-version
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      CSC_LINK: ${{ secrets.MACOS_CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.MACOS_CSC_KEY_PASSWORD }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Require macOS signing and notarization credentials
+        run: |
+          test -n "$CSC_LINK"
+          test -n "$CSC_KEY_PASSWORD"
+          test -n "$APPLE_API_KEY_ID"
+          test -n "$APPLE_API_ISSUER"
+          test -n "$APPLE_API_KEY_P8"
+      - name: Prepare App Store Connect API key
+        run: |
+          key_path="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
+          printf '%s' "$APPLE_API_KEY_P8" > "$key_path"
+          chmod 600 "$key_path"
+          echo "APPLE_API_KEY=$key_path" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:e2e
+      - name: Build signed, notarized macOS artifacts
+        run: npm run pack:mac
+      - name: Verify signature, Gatekeeper and notarization
+        run: |
+          codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Cure Voicer.app"
+          spctl --assess --type execute --verbose=4 "release/mac-arm64/Cure Voicer.app"
+          xcrun stapler validate "release/mac-arm64/Cure Voicer.app"
+      - name: Smoke-test packaged app
+        run: |
+          profile="$RUNNER_TEMP/cure-voicer-packaged-smoke"
+          mkdir -p "$profile"
+          CURE_VOICER_SMOKE_TEST=1 CURE_VOICER_SMOKE_USER_DATA="$profile" \
+            "release/mac-arm64/Cure Voicer.app/Contents/MacOS/Cure Voicer"
+      - name: Generate checksums
+        run: shasum -a 256 release/*.dmg release/*.zip release/*.blockmap release/latest-mac.yml > release/SHA256SUMS-macos.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-macos
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.blockmap
+            release/latest-mac.yml
+            release/SHA256SUMS-macos.txt
+          if-no-files-found: error
+
+  build-windows:
+    needs: verify-version
+    runs-on: windows-latest
+    timeout-minutes: 50
+    env:
+      CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Require Windows signing credentials
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:CSC_LINK)) { throw 'WINDOWS_CSC_LINK is required' }
+          if ([string]::IsNullOrWhiteSpace($env:CSC_KEY_PASSWORD)) { throw 'WINDOWS_CSC_KEY_PASSWORD is required' }
+      - run: npm ci
+      - run: npm run check
+      - name: Verify native runtimes
+        run: node -e "require('sherpa-onnx-node'); require('uiohook-napi'); console.log('Windows native runtimes loaded')"
+      - run: npm run test:e2e
+      - name: Build signed Windows artifacts
+        run: npm run pack:win
+      - name: Verify Authenticode signatures
+        shell: pwsh
+        run: |
+          $artifacts = Get-ChildItem -Path 'release/*-portable.exe', 'release/*-setup.exe'
+          foreach ($artifact in $artifacts) {
+            $signature = Get-AuthenticodeSignature $artifact.FullName
+            if ($signature.Status -ne 'Valid') {
+              throw "Invalid signature for $($artifact.Name): $($signature.Status)"
+            }
+          }
+      - name: Smoke-test packaged app
+        shell: pwsh
+        run: |
+          $profile = Join-Path $env:RUNNER_TEMP 'cure-voicer-packaged-smoke'
+          New-Item -ItemType Directory -Path $profile -Force | Out-Null
+          $env:CURE_VOICER_SMOKE_TEST = '1'
+          $env:CURE_VOICER_SMOKE_USER_DATA = $profile
+          $process = Start-Process -FilePath 'release/win-unpacked/Cure Voicer.exe' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Packaged smoke test failed: $($process.ExitCode)" }
+      - name: Generate checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path 'release/*-portable.exe', 'release/*-setup.exe', 'release/*.blockmap', 'release/latest.yml' | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Set-Content release/SHA256SUMS-windows.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-windows
+          path: |
+            release/*-portable.exe
+            release/*-setup.exe
+            release/*.blockmap
+            release/latest.yml
+            release/SHA256SUMS-windows.txt
+          if-no-files-found: error
+
+  publish:
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+      - name: Verify complete updater payload
+        run: |
+          test -f release/latest-mac.yml
+          test -f release/latest.yml
+          compgen -G 'release/*.dmg' >/dev/null
+          compgen -G 'release/*.zip' >/dev/null
+          compgen -G 'release/*-setup.exe' >/dev/null
+          compgen -G 'release/*-portable.exe' >/dev/null
+          compgen -G 'release/*.blockmap' >/dev/null
+      - name: Publish stable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes --title "Cure Voicer $GITHUB_REF_NAME"

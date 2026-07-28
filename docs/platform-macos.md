@@ -117,6 +117,8 @@ closed unless all signing secrets are present:
 - `APPLE_API_KEY_ID`: API key ID;
 - `APPLE_API_ISSUER`: API issuer ID.
 
-The macOS workflow verifies `codesign`, Gatekeeper assessment and the stapled
-ticket before uploading artifacts. These checks cannot be completed locally
-without the project owner's Apple Developer credentials.
+The tagged `release.yml` workflow verifies `codesign`, Gatekeeper assessment and
+the stapled ticket before uploading artifacts. It also publishes the ZIP and
+`latest-mac.yml` required by electron-updater; the DMG alone is not a valid
+automatic-update feed. These checks cannot be completed locally without the
+project owner's Apple Developer credentials.
