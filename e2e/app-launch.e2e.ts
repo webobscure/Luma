@@ -86,6 +86,22 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     await page.getByRole('button', { name: 'Keyboard shortcuts' }).click()
     await expect(page.locator('#hotkeysReactRoot').getByText('Process selected text')).toBeVisible()
     await expect(page.locator('#hotkeysReactRoot').getByText('Fix layout of word or selection')).toBeVisible()
+    const settingsScroll = page.locator('.content-scroll')
+    const initialScrollMetrics = await settingsScroll.evaluate((element) => ({
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+      scrollTop: element.scrollTop
+    }))
+    expect(initialScrollMetrics.scrollHeight).toBeGreaterThan(initialScrollMetrics.clientHeight)
+    expect(initialScrollMetrics.scrollTop).toBe(0)
+    await settingsScroll.evaluate((element) => {
+      element.scrollTop = element.scrollHeight
+    })
+    await expect.poll(() => settingsScroll.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0)
+    await settingsScroll.evaluate((element) => {
+      element.scrollTop = 0
+    })
     const correctionShortcut = page
       .locator('#hotkeysReactRoot .command-setting-card')
       .filter({ hasText: 'Fix layout of word or selection' })

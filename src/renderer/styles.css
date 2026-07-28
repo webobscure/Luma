@@ -51,6 +51,8 @@ input:focus-visible { outline: 2px solid rgba(0, 122, 255, 0.48); outline-offset
   display: grid;
   width: 100%;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
   grid-template-columns: 220px minmax(0, 1fr);
   background: var(--content);
   -webkit-backdrop-filter: blur(34px) saturate(1.25);
@@ -60,6 +62,7 @@ input:focus-visible { outline: 2px solid rgba(0, 122, 255, 0.48); outline-offset
 .sidebar {
   position: relative;
   display: flex;
+  min-height: 0;
   min-width: 0;
   flex-direction: column;
   padding: 0 12px 14px;
@@ -114,8 +117,15 @@ body[data-platform='win32'] .sidebar-drag-region { height: 18px; flex-basis: 18p
 
 .sidebar-nav {
   display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 3px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgba(120, 120, 125, 0.3) transparent;
+  scrollbar-width: thin;
 }
 
 .nav-item {
@@ -169,7 +179,10 @@ body[data-platform='win32'] .sidebar-drag-region { height: 18px; flex-basis: 18p
 
 .content-area {
   display: flex;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   flex-direction: column;
   background:
     radial-gradient(circle at 100% 0, rgba(70, 155, 255, 0.075), transparent 30%),
@@ -228,7 +241,11 @@ body[data-platform='win32'] .sidebar-drag-region { height: 18px; flex-basis: 18p
 }
 
 .content-scroll {
-  overflow: auto;
+  min-height: 0;
+  flex: 1 1 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 24px 28px 32px;
   scrollbar-color: rgba(120, 120, 125, 0.38) transparent;
   scrollbar-width: thin;
