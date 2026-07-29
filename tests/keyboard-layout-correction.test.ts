@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EventType, type UiohookKeyboardEvent } from 'uiohook-napi'
 import {
+  createPhysicalTypingPlan,
   convertTextKeyboardLayout,
   findLayoutCorrection,
   wordForLayout,
@@ -36,6 +37,17 @@ describe('keyboard layout correction', () => {
     expect(findLayoutCorrection(physicalWord('ntgthm', true), 'en')).toEqual({
       original: 'Ntgthm',
       replacement: 'Теперь'
+    })
+  })
+
+  it('corrects the reported Crfxfk and preserves sentence punctuation', () => {
+    expect(findLayoutCorrection(physicalWord('crfxfk', true), 'en')).toEqual({
+      original: 'Crfxfk',
+      replacement: 'Скачал'
+    })
+    expect(findLayoutCorrection(physicalWord('djj,ot.'), 'en')).toEqual({
+      original: 'djj,ot.',
+      replacement: 'вообще.'
     })
   })
 
@@ -200,6 +212,45 @@ describe('keyboard layout correction', () => {
       text: 'С выделением текста',
       targetLayout: 'ru'
     }])
+  })
+
+  it('rewrites the exact reported sentence as a rapid input burst', async () => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      {
+        getActiveKeyboardLayout: async () => 'en',
+        replaceRecentText
+      },
+      {
+        getActiveApplication: async () => ({
+          platform: 'darwin',
+          processId: 200,
+          isSecureField: false,
+          capturedAt: new Date().toISOString()
+        })
+      },
+      100
+    )
+
+    for (const character of 'Crfxfk Ybxtuj yt hf,jnftn djj,ot.') {
+      service.observe(eventFor(character))
+    }
+    await vi.advanceTimersByTimeAsync(320)
+
+    expect(replaceRecentText).toHaveBeenCalledWith(
+      33,
+      'Скачал Ничего не работает вообще.',
+      expect.objectContaining({ targetLayout: 'ru', expectedProcessId: 200 })
+    )
+  })
+
+  it('builds a physical typing plan for mixed corrected text without a clipboard', () => {
+    const plan = createPhysicalTypingPlan('Скачал. hello')
+    expect(plan).not.toBeNull()
+    expect(plan?.filter((stroke) => stroke.layout === 'ru')).toHaveLength(6)
+    expect(plan?.filter((stroke) => stroke.layout === 'en')).toHaveLength(6)
+    expect(plan?.at(-1)).toEqual({ keycode: 24, shiftKey: false, layout: 'en' })
   })
 })
 

@@ -20,31 +20,27 @@ secure-field boolean; it does not read field contents. Window titles are used
 for in-memory integration matching and are not included in diagnostics or logs.
 
 Keyboard correction keeps `cure-voicer-input serve` alive behind a bounded
-JSON-lines protocol. A single native request selects the detected Russian or
-English input source with Carbon `TISSelectInputSource`, removes the bounded
-recent fragment with process-targeted `CGEvent` Backspaces, and writes the
-validated replacement as process-targeted Unicode. It does not select text or
-touch the clipboard, preserves valid English prefixes in mixed phrases, and the
-corrected layout remains active for subsequent typing. The helper verifies that the
-foreground process still matches the one captured when typing began before it
-posts any replacement events. Responses are schema-validated by
-the Electron main process, requests have timeouts, and no typed text is written
-to logs. A bounded one-shot Unicode command remains a compatibility fallback for
-an outdated or unavailable persistent helper.
+JSON-lines protocol for layout detection and Carbon `TISSelectInputSource`.
+Text replacement itself no longer depends on the helper having a separate
+Accessibility identity. The trusted Curekey main process validates the
+foreground PID, emits bounded physical Backspaces, and replays a prevalidated
+RU/EN physical-key plan. Mixed-language replacements switch layout only at run
+boundaries and finish in the detected target layout. This path does not select
+text or touch the clipboard, and it runs every fallible layout/focus check before
+the first deletion. No typed text is written to logs.
 
-Global physical-key observation uses the same bundled helper in `monitor`
-mode instead of running `uiohook`'s macOS event tap inside Electron. Its native
-callback always returns the original event and writes only key codes and
+Global physical-key observation uses the same bundled helper in passive
+`monitor` mode instead of running `uiohook`'s macOS event tap inside Electron.
+Its native callback cannot alter events, always returns the original event and writes only key codes and
 modifier flags to a non-blocking pipe; it never sends the typed text. This
 isolates Electron stalls from macOS input delivery. A full pipe may drop an
 observation but cannot delay the user's keyboard or mouse. The parent validates
 every protocol line, restarts a failed monitor with bounded backoff and stops
 after repeated failures.
 
-The helper reports typed error codes. Compatibility fallback is allowed only
-when the helper did not start or rejects Accessibility/layout selection before
-posting an event. Timeouts, target-process changes and failures that could occur
-after deletion begins never retry, preventing double deletion. Users can scope
+The helper reports typed error codes for its request protocol. Timeouts and
+target-process changes fail before deletion, and replacement is never retried
+after key emission begins, preventing double deletion. Users can scope
 keyboard correction from **Settings → Exceptions** by application name, bundle
 ID or executable path; protected fields remain excluded regardless of scope.
 

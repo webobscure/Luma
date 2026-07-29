@@ -3,11 +3,13 @@ import { execFile } from 'node:child_process'
 import { access } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { uIOhook, UiohookKey } from 'uiohook-napi'
 import type { PlatformTextInputPort } from '../../modules/insertion/ports'
 import type { ActiveApplicationContext } from '../../shared/types/insertion'
-import type {
-  PhysicalKeyStroke,
-  SupportedKeyboardLayout
+import {
+  createPhysicalTypingPlan,
+  type PhysicalKeyStroke,
+  type SupportedKeyboardLayout
 } from '../../modules/keyboard-layout/layout-correction'
 import { MACOS_PASTE_SCRIPT } from '../../shared/platform-shortcuts'
 import {
@@ -19,18 +21,22 @@ import {
   createMacInputSourceSwitchScript,
   parseMacInputSourceShortcut
 } from '../../platform/macos/input-source-shortcut'
-import {
-  MacInputHelperClient,
-  MacInputHelperRequestError,
-  MacInputHelperUnavailableError
-} from './mac-input-helper-client'
+import { MacInputHelperClient } from './mac-input-helper-client'
+import { replaceWithMacPhysicalKeyboard } from './mac-physical-keyboard'
 
 const execFileAsync = promisify(execFile)
+
+export interface PhysicalKeyEmitter {
+  keyTap(keycode: number, modifiers?: number[]): void
+}
 
 export class PlatformTextInputService implements PlatformTextInputPort {
   private readonly macInputClient: MacInputHelperClient | null
 
-  constructor(private readonly macInputBinary = resolveMacInputBinary()) {
+  constructor(
+    private readonly macInputBinary = resolveMacInputBinary(),
+    private readonly physicalKeyEmitter: PhysicalKeyEmitter = uIOhook
+  ) {
     this.macInputClient = process.platform === 'darwin'
       ? new MacInputHelperClient(macInputBinary)
       : null
@@ -259,33 +265,46 @@ export class PlatformTextInputService implements PlatformTextInputPort {
     if (process.platform !== 'darwin') {
       throw new Error('Native keyboard correction is unsupported on this platform')
     }
-    if (this.macInputClient) {
-      try {
-        await this.macInputClient.correctRecentText(
-          characterCount,
-          replacement,
-          targetLayout,
-          expectedProcessId
-        )
-        return
-      } catch (error) {
-        const safeFallback = error instanceof MacInputHelperUnavailableError ||
-          (error instanceof MacInputHelperRequestError && error.safeToFallback)
-        if (!safeFallback) throw error
-        // Preserve the old path for unsigned development builds or when a
-        // helper update has not been built yet.
-      }
+    const typingPlan = createPhysicalTypingPlan(replacement)
+    if (!typingPlan || typingPlan.length !== characterCount) {
+      throw new Error('Corrected text cannot be emitted with physical keys')
     }
-    await execFileAsync(
-      this.macInputBinary,
-      [
-        'replace',
-        String(characterCount),
-        encodeText(replacement)
-      ],
-      { timeout: 5_000 }
+
+    // Layout selection does not require Accessibility. Do it before deletion,
+    // then verify focus once more so a failed selection or app switch cannot
+    // destroy the user's original text.
+    await replaceWithMacPhysicalKeyboard(
+      characterCount,
+      typingPlan,
+      targetLayout,
+      {
+        ensureLayout: (layout) => this.ensureKeyboardLayout(layout),
+        assertTarget: () => this.assertMacFrontmostProcess(expectedProcessId),
+        emitKey: (keycode, shiftKey) => {
+          this.physicalKeyEmitter.keyTap(
+            keycode,
+            shiftKey ? [UiohookKey.Shift] : undefined
+          )
+        }
+      }
     )
-    await this.ensureKeyboardLayout(targetLayout)
+  }
+
+  private async assertMacFrontmostProcess(expectedProcessId?: number): Promise<void> {
+    if (!expectedProcessId) return
+    const { stdout } = await execFileAsync(
+      this.macInputBinary,
+      ['keyboard-context'],
+      { timeout: 3_000 }
+    )
+    const parsed: unknown = JSON.parse(stdout)
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      Reflect.get(parsed, 'processId') !== expectedProcessId
+    ) {
+      throw new Error('Active application changed before keyboard correction')
+    }
   }
 }
 

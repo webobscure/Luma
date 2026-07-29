@@ -166,10 +166,11 @@ struct CureVoicerInput {
 
 private final class GlobalInputMonitorContext: @unchecked Sendable {
     var eventTap: CFMachPort?
+    let ownProcessId = Int64(getpid())
+    let parentProcessId = Int64(getppid())
 }
 
 private func monitorGlobalInput() throws {
-    guard AXIsProcessTrusted() else { throw InputError.accessibilityPermissionMissing }
     let eventMask =
         CGEventMask(1 << CGEventType.keyDown.rawValue) |
         CGEventMask(1 << CGEventType.keyUp.rawValue) |
@@ -182,7 +183,10 @@ private func monitorGlobalInput() throws {
     guard let eventTap = CGEvent.tapCreate(
         tap: .cgSessionEventTap,
         place: .headInsertEventTap,
-        options: .defaultTap,
+        // A passive tap cannot delay or modify system input. Posting corrected
+        // keys stays in the parent Curekey process that already owns the
+        // user-granted Accessibility permission.
+        options: .listenOnly,
         eventsOfInterest: eventMask,
         callback: globalInputMonitorCallback,
         userInfo: contextPointer
@@ -215,6 +219,19 @@ private let globalInputMonitorCallback: CGEventTapCallBack = {
             }
         }
         return Unmanaged.passUnretained(event)
+    }
+
+    if let contextPointer {
+        let context = Unmanaged<GlobalInputMonitorContext>
+            .fromOpaque(contextPointer)
+            .takeUnretainedValue()
+        let sourceProcessId = event.getIntegerValueField(.eventSourceUnixProcessID)
+        if
+            sourceProcessId == context.ownProcessId ||
+            sourceProcessId == context.parentProcessId
+        {
+            return Unmanaged.passUnretained(event)
+        }
     }
 
     if eventType == .leftMouseUp || eventType == .rightMouseUp || eventType == .otherMouseUp {

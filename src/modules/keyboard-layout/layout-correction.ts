@@ -8,6 +8,10 @@ export interface PhysicalKeyStroke {
   shiftKey: boolean
 }
 
+export interface PhysicalTypingStroke extends PhysicalKeyStroke {
+  layout: SupportedKeyboardLayout | null
+}
+
 export interface LayoutCorrection {
   original: string
   replacement: string
@@ -37,14 +41,40 @@ const shiftedCharacters: Readonly<Partial<Record<SupportedKeyboardLayout, Readon
   en: { 39: ':', 40: '"', 41: '~', 26: '{', 27: '}', 51: '<', 52: '>' }
 }
 
+const layoutIndependentCharacters: Readonly<Record<string, number>> = {
+  ' ': 57,
+  '\n': 28,
+  '\t': 15
+}
+
+const englishSymbolKeys: Readonly<Record<string, PhysicalKeyStroke>> = {
+  '-': { keycode: 12, shiftKey: false }, '_': { keycode: 12, shiftKey: true },
+  '=': { keycode: 13, shiftKey: false }, '+': { keycode: 13, shiftKey: true },
+  '/': { keycode: 53, shiftKey: false }, '?': { keycode: 53, shiftKey: true },
+  '1': { keycode: 2, shiftKey: false }, '!': { keycode: 2, shiftKey: true },
+  '2': { keycode: 3, shiftKey: false }, '@': { keycode: 3, shiftKey: true },
+  '3': { keycode: 4, shiftKey: false }, '#': { keycode: 4, shiftKey: true },
+  '4': { keycode: 5, shiftKey: false }, '$': { keycode: 5, shiftKey: true },
+  '5': { keycode: 6, shiftKey: false }, '%': { keycode: 6, shiftKey: true },
+  '6': { keycode: 7, shiftKey: false }, '^': { keycode: 7, shiftKey: true },
+  '7': { keycode: 8, shiftKey: false }, '&': { keycode: 8, shiftKey: true },
+  '8': { keycode: 9, shiftKey: false }, '*': { keycode: 9, shiftKey: true },
+  '9': { keycode: 10, shiftKey: false }, '(': { keycode: 10, shiftKey: true },
+  '0': { keycode: 11, shiftKey: false }, ')': { keycode: 11, shiftKey: true }
+}
+
 const englishToRussianCharacters = createLayoutCharacterMap('en', 'ru')
 const russianToEnglishCharacters = createLayoutCharacterMap('ru', 'en')
+const englishPunctuationKeycodes = new Set([39, 40, 41, 26, 27, 51, 52])
 
 const englishWords = new Set([...commonEnglishWords, ...technicalEnglishWords])
 const russianWords = commonRussianWords
 
 const englishNgrams = ['th', 'he', 'in', 'er', 'an', 're', 'on', 'at', 'en', 'nd', 'ti', 'es', 'or', 'te', 'of']
-const russianNgrams = ['ст', 'но', 'ен', 'то', 'на', 'ов', 'ни', 'ра', 'во', 'ко', 'пр', 'по', 'ет', 'ть', 'ог']
+const russianNgrams = [
+  'ст', 'но', 'ен', 'то', 'на', 'ов', 'ни', 'ра', 'во', 'ко', 'пр', 'по', 'ет', 'ть', 'ог',
+  'ка', 'ал', 'ча', 'ск', 'ро', 'от', 'ла', 'ли', 'ре', 'бо'
+]
 
 export function isLetterKey(keycode: number): boolean {
   return physicalLetters[keycode] !== undefined
@@ -69,6 +99,37 @@ export function findLayoutCorrection(
   activeLayout: SupportedKeyboardLayout,
   options: LayoutCorrectionOptions = {}
 ): LayoutCorrection | null {
+  const direct = findDirectLayoutCorrection(strokes, activeLayout, options)
+  if (direct) return direct
+
+  // Punctuation-position keys are also Russian letters. Prefer conversion of
+  // the complete token; if that is invalid but its prefix is a known word,
+  // preserve the final punctuation (`djj,ot.` -> `вообще.`).
+  if (activeLayout === 'en' && strokes.length > 1) {
+    const trailing = strokes.at(-1)
+    if (trailing && isEnglishPunctuationStroke(trailing)) {
+      const prefixCorrection = findDirectLayoutCorrection(
+        strokes.slice(0, -1),
+        activeLayout,
+        options
+      )
+      if (prefixCorrection) {
+        const punctuation = wordForLayout([trailing], activeLayout)
+        return {
+          original: prefixCorrection.original + punctuation,
+          replacement: prefixCorrection.replacement + punctuation
+        }
+      }
+    }
+  }
+  return null
+}
+
+function findDirectLayoutCorrection(
+  strokes: readonly PhysicalKeyStroke[],
+  activeLayout: SupportedKeyboardLayout,
+  options: LayoutCorrectionOptions
+): LayoutCorrection | null {
   if (strokes.length < 1 || strokes.length > 40) return null
   if (strokes.length === 1 && !options.allowSingleLetter) return null
   const otherLayout: SupportedKeyboardLayout = activeLayout === 'en' ? 'ru' : 'en'
@@ -84,6 +145,30 @@ export function findLayoutCorrection(
     (!replacementKnown && replacementScore < originalScore + minimumAdvantage)
   ) return null
   return { original, replacement }
+}
+
+export function createPhysicalTypingPlan(text: string): PhysicalTypingStroke[] | null {
+  const plan: PhysicalTypingStroke[] = []
+  for (const character of Array.from(text)) {
+    const independentKeycode = layoutIndependentCharacters[character]
+    if (independentKeycode !== undefined) {
+      plan.push({ keycode: independentKeycode, shiftKey: false, layout: null })
+      continue
+    }
+    const preferredLayouts: readonly SupportedKeyboardLayout[] = /[а-яё]/iu.test(character)
+      ? ['ru', 'en']
+      : ['en', 'ru']
+    let stroke: PhysicalTypingStroke | null = null
+    for (const layout of preferredLayouts) {
+      const physical = physicalStrokeForCharacter(character, layout)
+      if (!physical) continue
+      stroke = { ...physical, layout }
+      break
+    }
+    if (!stroke) return null
+    plan.push(stroke)
+  }
+  return plan
 }
 
 export function convertTextKeyboardLayout(text: string): TextLayoutConversion | null {
@@ -124,6 +209,29 @@ function createLayoutCharacterMap(
     result[shiftedSource] = shiftedTarget
   }
   return result
+}
+
+function isEnglishPunctuationStroke(stroke: PhysicalKeyStroke): boolean {
+  return englishPunctuationKeycodes.has(stroke.keycode)
+}
+
+function physicalStrokeForCharacter(
+  character: string,
+  layout: SupportedKeyboardLayout
+): PhysicalKeyStroke | null {
+  if (layout === 'en') {
+    const symbol = englishSymbolKeys[character]
+    if (symbol) return symbol
+  }
+  const index = layout === 'en' ? 0 : 1
+  for (const [rawKeycode, pair] of Object.entries(physicalLetters)) {
+    const keycode = Number(rawKeycode)
+    if (pair[index] === character) return { keycode, shiftKey: false }
+    const shifted = shiftedCharacters[layout]?.[keycode]
+      ?? pair[index].toLocaleUpperCase(layout)
+    if (shifted === character) return { keycode, shiftKey: true }
+  }
+  return null
 }
 
 function wordScore(word: string, layout: SupportedKeyboardLayout): number {

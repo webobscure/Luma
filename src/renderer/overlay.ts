@@ -73,7 +73,7 @@ function render(timestamp: number): void {
       const scale = 0.2 +
         fastLevel * (0.32 + wave * 0.42) * centerWeight +
         transient * 0.12
-      bar.style.transform = `scaleY(${Math.min(0.92, scale).toFixed(3)})`
+      bar.style.transform = `scaleY(${Math.min(0.82, scale).toFixed(3)})`
       bar.style.opacity = (0.62 + fastLevel * 0.34 + wave * 0.04).toFixed(3)
     })
   } else if (currentState === 'idle' || currentState === 'error') {
