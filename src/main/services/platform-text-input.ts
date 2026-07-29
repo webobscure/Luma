@@ -276,7 +276,6 @@ export class PlatformTextInputService implements PlatformTextInputPort {
         // helper update has not been built yet.
       }
     }
-    await this.ensureKeyboardLayout(targetLayout)
     await execFileAsync(
       this.macInputBinary,
       [
@@ -286,6 +285,7 @@ export class PlatformTextInputService implements PlatformTextInputPort {
       ],
       { timeout: 5_000 }
     )
+    await this.ensureKeyboardLayout(targetLayout)
   }
 }
 

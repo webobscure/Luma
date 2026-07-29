@@ -20,25 +20,23 @@ export class SystemActiveApplicationProvider implements ActiveApplicationProvide
     if (process.platform === 'win32') return getWindowsActiveApplication()
     return { platform: 'unknown', capturedAt: new Date().toISOString() }
   }
+
+  async getKeyboardCorrectionApplication(): Promise<ActiveApplicationContext> {
+    if (process.platform !== 'darwin') return this.getActiveApplication()
+    const nativeContext = await getMacNativeContext('keyboard-context')
+    if (!nativeContext) return getMacActiveApplication()
+    return parseMacContext(nativeContext.stdout.toString())
+  }
 }
 
 async function getMacActiveApplication(): Promise<ActiveApplicationContext> {
   const systemEventsContext = await getMacSystemEventsContext().catch(() => null)
   if (systemEventsContext) return systemEventsContext
 
-  const nativeContext = await getMacNativeContext()
+  const nativeContext = await getMacNativeContext('context')
   if (nativeContext) {
     try {
-      const parsed = macContextSchema.parse(JSON.parse(nativeContext.stdout.toString()))
-      return {
-        platform: 'darwin',
-        applicationName: parsed.applicationName ?? undefined,
-        applicationId: parsed.applicationId ?? undefined,
-        processId: parsed.processId ?? undefined,
-        windowTitle: parsed.windowTitle ?? undefined,
-        isSecureField: parsed.isSecureField,
-        capturedAt: new Date().toISOString()
-      }
+      return parseMacContext(nativeContext.stdout.toString())
     } catch {}
   }
 
@@ -91,9 +89,24 @@ async function getMacSystemEventsContext(): Promise<ActiveApplicationContext> {
   }
 }
 
-async function getMacNativeContext(): Promise<Awaited<ReturnType<typeof execFileAsync>> | null> {
+function parseMacContext(output: string): ActiveApplicationContext {
+  const parsed = macContextSchema.parse(JSON.parse(output))
+  return {
+    platform: 'darwin',
+    applicationName: parsed.applicationName ?? undefined,
+    applicationId: parsed.applicationId ?? undefined,
+    processId: parsed.processId ?? undefined,
+    windowTitle: parsed.windowTitle ?? undefined,
+    isSecureField: parsed.isSecureField,
+    capturedAt: new Date().toISOString()
+  }
+}
+
+async function getMacNativeContext(
+  command: 'context' | 'keyboard-context'
+): Promise<Awaited<ReturnType<typeof execFileAsync>> | null> {
   const binary = resolveMacInputBinary()
-  return execFileAsync(binary, ['context'], { timeout: 3_000 }).catch(() => null)
+  return execFileAsync(binary, [command], { timeout: 3_000 }).catch(() => null)
 }
 
 async function getWindowsActiveApplication(): Promise<ActiveApplicationContext> {

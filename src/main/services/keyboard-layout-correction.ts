@@ -36,6 +36,10 @@ export interface KeyboardCorrectionApplicationPolicy {
   applicationIds: readonly string[]
 }
 
+export interface KeyboardCorrectionApplicationProvider extends ActiveApplicationProvider {
+  getKeyboardCorrectionApplication?(): ReturnType<ActiveApplicationProvider['getActiveApplication']>
+}
+
 const defaultApplicationPolicy: KeyboardCorrectionApplicationPolicy = {
   scope: 'all-except',
   applicationIds: []
@@ -69,7 +73,7 @@ export class KeyboardLayoutCorrectionService {
 
   constructor(
     private readonly input: KeyboardCorrectionInput,
-    private readonly applications: ActiveApplicationProvider,
+    private readonly applications: KeyboardCorrectionApplicationProvider,
     private readonly ownProcessId: number,
     private readonly reportFailure: (error: unknown) => void = () => undefined
   ) {}
@@ -220,7 +224,8 @@ export class KeyboardLayoutCorrectionService {
       Date.now() - this.environmentCapturedAt < 2_000
     ) return
     this.environmentCapturedAt = Date.now()
-    this.contextPromise = this.applications.getActiveApplication().catch(() => ({
+    const keyboardContext = this.applications.getKeyboardCorrectionApplication?.()
+    this.contextPromise = (keyboardContext ?? this.applications.getActiveApplication()).catch(() => ({
       platform: 'unknown',
       capturedAt: new Date().toISOString(),
       isSecureField: true

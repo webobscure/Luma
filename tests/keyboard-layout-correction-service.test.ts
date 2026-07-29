@@ -122,6 +122,41 @@ describe('KeyboardLayoutCorrectionService', () => {
     expect(replaceRecentText).not.toHaveBeenCalled()
   })
 
+  it('uses the macOS keyboard security context when generic AX focus is unknown', async () => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const getActiveApplication = vi.fn(async () => ({
+      platform: 'darwin' as const,
+      processId: 42,
+      isSecureField: undefined,
+      capturedAt: new Date().toISOString()
+    }))
+    const getKeyboardCorrectionApplication = vi.fn(async () => ({
+      platform: 'darwin' as const,
+      applicationName: 'Codex',
+      applicationId: 'com.openai.codex',
+      processId: 42,
+      isSecureField: false,
+      capturedAt: new Date().toISOString()
+    }))
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      { getActiveApplication, getKeyboardCorrectionApplication },
+      99
+    )
+
+    for (const character of 'ghbdtn ') service.observe(asciiEvent(character))
+    await vi.advanceTimersByTimeAsync(120)
+
+    expect(getKeyboardCorrectionApplication).toHaveBeenCalledOnce()
+    expect(getActiveApplication).not.toHaveBeenCalled()
+    expect(replaceRecentText).toHaveBeenCalledWith(
+      7,
+      'привет ',
+      expect.objectContaining({ targetLayout: 'ru', expectedProcessId: 42 })
+    )
+  })
+
   it('does not replace after the user continues typing', async () => {
     vi.useFakeTimers()
     let resolveLayout: (layout: 'en') => void = () => undefined
