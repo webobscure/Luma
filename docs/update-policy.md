@@ -32,6 +32,11 @@ Unsigned local builds present a link to GitHub Releases rather than contacting
 the automatic-update feed. Windows users should install the NSIS `setup.exe`;
 portable builds remain a manual-update distribution.
 
+Prerelease tags containing a hyphen may publish unsigned macOS and Windows
+artifacts for explicit manual testing. Stable tags fail unless both platform
+signatures and macOS notarization verify. Signed stable clients do not opt into
+the prerelease channel automatically.
+
 ## Rollout
 
 1. Publish to an internal channel and run the manual macOS/Windows matrix.

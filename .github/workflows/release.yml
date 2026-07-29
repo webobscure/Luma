@@ -42,6 +42,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Require macOS signing and notarization credentials
+        if: ${{ !contains(github.ref_name, '-') }}
         run: |
           test -n "$CSC_LINK"
           test -n "$CSC_KEY_PASSWORD"
@@ -59,10 +60,14 @@ jobs:
       - run: npm run test:e2e
       - name: Build signed, notarized macOS artifacts
         run: npm run pack:mac
-      - name: Verify signature, Gatekeeper and notarization
+      - name: Verify Developer ID signature and Gatekeeper
+        if: env.CSC_LINK != ''
         run: |
           codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Cure Voicer.app"
           spctl --assess --type execute --verbose=4 "release/mac-arm64/Cure Voicer.app"
+      - name: Verify notarization
+        if: env.APPLE_API_KEY_P8 != ''
+        run: |
           xcrun stapler validate "release/mac-arm64/Cure Voicer.app"
       - name: Smoke-test packaged app
         run: |
@@ -97,6 +102,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Require Windows signing credentials
+        if: ${{ !contains(github.ref_name, '-') }}
         shell: pwsh
         run: |
           if ([string]::IsNullOrWhiteSpace($env:CSC_LINK)) { throw 'WINDOWS_CSC_LINK is required' }
@@ -109,6 +115,7 @@ jobs:
       - name: Build signed Windows artifacts
         run: npm run pack:win
       - name: Verify Authenticode signatures
+        if: env.CSC_LINK != ''
         shell: pwsh
         run: |
           $artifacts = Get-ChildItem -Path 'release/*-portable.exe', 'release/*-setup.exe'
@@ -165,7 +172,14 @@ jobs:
           compgen -G 'release/*-setup.exe' >/dev/null
           compgen -G 'release/*-portable.exe' >/dev/null
           compgen -G 'release/*.blockmap' >/dev/null
-      - name: Publish stable GitHub Release
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes --title "Cure Voicer $GITHUB_REF_NAME"
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --verify-tag \
+            --generate-notes \
+            --title "Cure Voicer $GITHUB_REF_NAME" \
+            "${flags[@]}"

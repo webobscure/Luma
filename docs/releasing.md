@@ -45,6 +45,20 @@ Release only after:
 Installed signed clients then discover the new version automatically. For a
 manual test, open **Settings → Clipboard & data → Check for updates**.
 
+## Unsigned beta for manual testing
+
+A prerelease version containing `-beta.` can be published without signing
+credentials. It includes both macOS and Windows artifacts but is deliberately
+excluded from the trusted automatic-update channel:
+
+```bash
+npm version 0.1.1-beta.1
+git push origin main --follow-tags
+```
+
+Users must download and install the beta manually. Stable tags without a hyphen
+remain fail-closed and require all macOS and Windows signing secrets.
+
 ## Rollback
 
 Do not replace release files or point clients to an older version. Fix the
