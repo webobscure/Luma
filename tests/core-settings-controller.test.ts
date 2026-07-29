@@ -16,16 +16,20 @@ describe('CoreSettingsController', () => {
   it('delegates only the configured settings actions', async () => {
     const controller = new CoreSettingsController()
     const updatePreferences = vi.fn(async () => true)
+    const requestGlobalInputAccess = vi.fn(async () => undefined)
     controller.configure({
       toggleRecording: async () => undefined,
       updatePreferences,
+      requestGlobalInputAccess,
       beginHoldKeyCapture: async () => undefined,
       cancelHoldKeyCapture: async () => undefined,
       setOverlayPlacement: async () => undefined,
       restartOnboarding: () => undefined
     })
     await expect(controller.updatePreferences({ autoPaste: false })).resolves.toBe(true)
+    await expect(controller.requestGlobalInputAccess()).resolves.toBeUndefined()
     expect(updatePreferences).toHaveBeenCalledWith({ autoPaste: false })
+    expect(requestGlobalInputAccess).toHaveBeenCalledOnce()
   })
 
   it('formats platform-specific hold-key glyphs', () => {

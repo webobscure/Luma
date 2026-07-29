@@ -405,6 +405,7 @@ async function requestOnboardingAccessibility(): Promise<void> {
   try {
     globalInputAvailable = (await api?.requestGlobalInputAccess()) ?? true
     if (!globalInputAvailable) {
+      await api?.openSystemSettings('accessibility')
       onboardingController.update({
         permissionMessage: i18n.translate('onboarding.permissionOpenMac')
       })
@@ -633,6 +634,7 @@ coreSettingsController.configure({
     }
     return updated
   },
+  requestGlobalInputAccess: requestOnboardingAccessibility,
   beginHoldKeyCapture,
   cancelHoldKeyCapture,
   setOverlayPlacement: async (mode) => {
@@ -662,12 +664,25 @@ onboardingController.configure({
 })
 window.addEventListener('focus', () => {
   void populateMicrophones()
+  if (appPlatform === 'darwin' && !globalInputAvailable) {
+    void refreshGlobalInputAccess()
+  }
   if (onboardingController.getSnapshot().visible && microphonePermissionDenied) {
     microphonePermissionDenied = false
     renderOnboardingPermissions()
   }
   if (microphoneUnavailable) void requestOnboardingMicrophone()
 })
+
+async function refreshGlobalInputAccess(): Promise<void> {
+  try {
+    globalInputAvailable = (await api?.requestGlobalInputAccess()) ?? true
+    coreSettingsController.update({ globalInputAvailable })
+    renderOnboardingPermissions()
+  } catch (error) {
+    console.warn('Could not refresh macOS Accessibility permission', error)
+  }
+}
 navigator.mediaDevices?.addEventListener?.('devicechange', () => void populateMicrophones())
 window.addEventListener(
   'keydown',

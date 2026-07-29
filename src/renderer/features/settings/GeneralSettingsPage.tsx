@@ -117,9 +117,9 @@ export function GeneralSettingsPage({
           <div className="group-label">{t('general.keyboardCorrection')}</div>
           <div className="settings-group">
             <SettingRow symbol="⌨" color="blue" title={t('general.keyboardCorrectionActive')} detail={snapshot.globalInputAvailable ? t('general.keyboardCorrectionDetail') : t('general.accessibilityRequired')}>
-              <span className={snapshot.globalInputAvailable ? 'row-value positive' : 'row-value'}>
-                {snapshot.globalInputAvailable ? t('dictation.enabled') : t('general.permissionRequired')}
-              </span>
+              {snapshot.globalInputAvailable
+                ? <span className="row-value positive">{t('dictation.enabled')}</span>
+                : <button className="model-retry" type="button" onClick={() => void controller.requestGlobalInputAccess()}>{t('general.openAccessibility')}</button>}
             </SettingRow>
             <SettingRow symbol="⌁" color="green" title={t('general.keyboardCorrectionPrivacy')} detail={t('general.keyboardCorrectionPrivacyDetail')}>
               <span className="row-value">{t('models.local')}</span>

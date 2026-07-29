@@ -279,6 +279,44 @@ describe('KeyboardLayoutCorrectionService', () => {
     expect(replaceRecentText).not.toHaveBeenCalled()
   })
 
+  it('corrects the reported mixed phrase привет руддщ как дела in both directions', async () => {
+    vi.useFakeTimers()
+    let layout: 'en' | 'ru' = 'ru'
+    const replaceRecentText = vi.fn(async (
+      _characterCount: number,
+      _replacement: string,
+      context: { targetLayout: 'en' | 'ru' }
+    ) => {
+      layout = context.targetLayout
+    })
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => layout, replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+
+    for (const word of ['ghbdtn ', 'hello ', 'rfr ', 'ltkf ']) {
+      for (const character of word) {
+        service.observe(asciiEvent(character))
+        await vi.advanceTimersByTimeAsync(20)
+      }
+    }
+
+    expect(replaceRecentText).toHaveBeenNthCalledWith(
+      1,
+      6,
+      'hello ',
+      expect.objectContaining({ targetLayout: 'en', expectedProcessId: 42 })
+    )
+    expect(replaceRecentText).toHaveBeenNthCalledWith(
+      2,
+      4,
+      'как ',
+      expect.objectContaining({ targetLayout: 'ru', expectedProcessId: 42 })
+    )
+    expect(replaceRecentText).toHaveBeenCalledTimes(2)
+  })
+
   it('manually flips the unfinished word after the shortcut modifiers reset live input', async () => {
     vi.useFakeTimers()
     const replaceRecentText = vi.fn(async () => undefined)

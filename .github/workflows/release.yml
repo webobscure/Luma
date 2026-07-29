@@ -75,6 +75,8 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: npm run pack:mac
+      - name: Verify packaged macOS code identity
+        run: npm run test:macos-signature
       - name: Verify Developer ID signature and Gatekeeper
         if: ${{ !contains(github.ref_name, '-') }}
         run: |

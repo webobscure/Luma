@@ -32,6 +32,7 @@ export interface CoreSettingsSnapshot {
 export interface CoreSettingsActions {
   toggleRecording(): Promise<void>
   updatePreferences(patch: Partial<AppPreferences>): Promise<boolean>
+  requestGlobalInputAccess(): Promise<void>
   beginHoldKeyCapture(): Promise<void>
   cancelHoldKeyCapture(): Promise<void>
   setOverlayPlacement(mode: Exclude<OverlayPlacement['mode'], 'custom'>): Promise<void>
@@ -95,6 +96,7 @@ const initialSnapshot: CoreSettingsSnapshot = {
 const noActions: CoreSettingsActions = {
   toggleRecording: async () => undefined,
   updatePreferences: async () => false,
+  requestGlobalInputAccess: async () => undefined,
   beginHoldKeyCapture: async () => undefined,
   cancelHoldKeyCapture: async () => undefined,
   setOverlayPlacement: async () => undefined,
@@ -126,6 +128,7 @@ export class CoreSettingsController {
 
   toggleRecording = (): Promise<void> => this.actions.toggleRecording()
   updatePreferences = (patch: Partial<AppPreferences>): Promise<boolean> => this.actions.updatePreferences(patch)
+  requestGlobalInputAccess = (): Promise<void> => this.actions.requestGlobalInputAccess()
   beginHoldKeyCapture = (): Promise<void> => this.actions.beginHoldKeyCapture()
   cancelHoldKeyCapture = (): Promise<void> => this.actions.cancelHoldKeyCapture()
   setOverlayPlacement = (mode: Exclude<OverlayPlacement['mode'], 'custom'>): Promise<void> => this.actions.setOverlayPlacement(mode)

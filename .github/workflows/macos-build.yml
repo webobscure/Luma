@@ -50,6 +50,9 @@ jobs:
       - name: Build macOS DMG and ZIP
         run: npm run pack:mac
 
+      - name: Verify packaged macOS code identity
+        run: npm run test:macos-signature
+
       - name: Verify Developer ID signature
         if: env.CSC_LINK != ''
         run: |

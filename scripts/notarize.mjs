@@ -8,20 +8,50 @@ const execFileAsync = promisify(execFile)
 export default async function notarizeMac(context) {
   if (context.electronPlatformName !== 'darwin') return
 
-  const options = getNotarizationOptions()
-  if (!options) {
-    console.info('macOS notarization skipped: release credentials are not configured')
-    return
-  }
-
   const appPath = path.join(
     context.appOutDir,
     `${context.packager.appInfo.productFilename}.app`
   )
+  const options = getNotarizationOptions()
+  if (!options) {
+    if (process.env.CSC_LINK || process.env.CSC_NAME) {
+      console.info('macOS notarization skipped: notarization credentials are not configured')
+    } else {
+      await signAdHocBetaBundle(appPath, context.packager.appInfo.id)
+      console.info(
+        'macOS notarization skipped: release credentials are not configured; ' +
+        'the beta bundle was ad-hoc signed with its application identifier'
+      )
+    }
+    return
+  }
+
   await notarize({ appPath, ...options })
   await execFileAsync('xcrun', ['stapler', 'staple', appPath])
   await execFileAsync('xcrun', ['stapler', 'validate', appPath])
   console.info('macOS notarization and stapling completed')
+}
+
+async function signAdHocBetaBundle(appPath, applicationId) {
+  const entitlementsPath = path.resolve('build/entitlements.mac.plist')
+  await execFileAsync('codesign', [
+    '--force',
+    '--deep',
+    '--sign',
+    '-',
+    '--identifier',
+    applicationId,
+    '--entitlements',
+    entitlementsPath,
+    appPath
+  ])
+  await execFileAsync('codesign', [
+    '--verify',
+    '--deep',
+    '--strict',
+    '--verbose=2',
+    appPath
+  ])
 }
 
 function getNotarizationOptions() {
