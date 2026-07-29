@@ -32,6 +32,13 @@ describe('keyboard layout correction', () => {
     })
   })
 
+  it('corrects Ntgthm to Теперь and preserves capitalization', () => {
+    expect(findLayoutCorrection(physicalWord('ntgthm', true), 'en')).toEqual({
+      original: 'Ntgthm',
+      replacement: 'Теперь'
+    })
+  })
+
   it('corrects representative high-frequency Russian words', () => {
     const examples = new Map([
       ['cgfcb,j', 'спасибо'],

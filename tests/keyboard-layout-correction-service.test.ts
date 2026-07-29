@@ -67,6 +67,25 @@ describe('KeyboardLayoutCorrectionService', () => {
     )
   })
 
+  it('replaces Ntgthm with Теперь and leaves the Russian layout active', async () => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+
+    for (const character of 'Ntgthm') service.observe(asciiEvent(character))
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(replaceRecentText).toHaveBeenCalledWith(
+      6,
+      'Теперь',
+      expect.objectContaining({ targetLayout: 'ru', expectedProcessId: 42 })
+    )
+  })
+
   it('keeps the first letter when typing continues after the idle timeout', async () => {
     vi.useFakeTimers()
     const replaceRecentText = vi.fn(async () => undefined)
@@ -294,7 +313,8 @@ const asciiKeycodes: Readonly<Record<string, number>> = {
 
 function asciiEvent(character: string): UiohookKeyboardEvent {
   if (character === ' ') return event(57)
-  const keycode = asciiKeycodes[character]
+  const normalized = character.toLocaleLowerCase('en')
+  const keycode = asciiKeycodes[normalized]
   if (!keycode) throw new Error(`Missing keycode for ${character}`)
-  return event(keycode)
+  return { ...event(keycode), shiftKey: character !== normalized }
 }

@@ -209,12 +209,31 @@ private func serveRequests() {
                 {
                     throw InputError.activeApplicationChanged
                 }
-                try ensureKeyboardLayout(targetLayout)
-                try replaceRecentText(
+                // Unicode replacement does not depend on the active input
+                // source. Replace first so a field that rejects synthetic
+                // input can never leave the user with changed layout but the
+                // original mistyped word still visible.
+                if !replaceRecentTextThroughAccessibility(
                     count: deletionCount,
-                    with: replacement,
-                    processId: request.expectedProcessId
-                )
+                    with: replacement
+                ) {
+                    // postToPid is ignored by a number of Chromium/Electron
+                    // editors. The frontmost PID was verified above, so the
+                    // HID event tap is both reliable and scoped to the field
+                    // that currently owns keyboard focus.
+                    try replaceRecentText(
+                        count: deletionCount,
+                        with: replacement,
+                        processId: nil
+                    )
+                }
+                if
+                    let expectedProcessId = request.expectedProcessId,
+                    NSWorkspace.shared.frontmostApplication?.processIdentifier != expectedProcessId
+                {
+                    throw InputError.activeApplicationChanged
+                }
+                try ensureKeyboardLayout(targetLayout)
                 emitProtocol(.success(id: request.id, layout: currentKeyboardLayout()))
             default:
                 throw InputError.invalidArguments
@@ -496,6 +515,77 @@ private func replaceRecentText(
         try postKey(source: source, keycode: 51, shiftKey: false, processId: processId)
     }
     try typeUnicode(text, processId: processId)
+}
+
+private func replaceRecentTextThroughAccessibility(
+    count: Int,
+    with text: String
+) -> Bool {
+    let system = AXUIElementCreateSystemWide()
+    var focusedValue: CFTypeRef?
+    guard
+        AXUIElementCopyAttributeValue(
+            system,
+            kAXFocusedUIElementAttribute as CFString,
+            &focusedValue
+        ) == .success,
+        let focusedValue,
+        CFGetTypeID(focusedValue) == AXUIElementGetTypeID()
+    else { return false }
+
+    let focused = unsafeDowncast(focusedValue, to: AXUIElement.self)
+    var selectedRangeValue: CFTypeRef?
+    guard
+        AXUIElementCopyAttributeValue(
+            focused,
+            kAXSelectedTextRangeAttribute as CFString,
+            &selectedRangeValue
+        ) == .success,
+        let selectedRangeValue,
+        CFGetTypeID(selectedRangeValue) == AXValueGetTypeID()
+    else { return false }
+
+    let selectedRange = unsafeDowncast(selectedRangeValue, to: AXValue.self)
+    guard AXValueGetType(selectedRange) == .cfRange else { return false }
+    var caretRange = CFRange()
+    guard
+        AXValueGetValue(selectedRange, .cfRange, &caretRange),
+        caretRange.length == 0,
+        caretRange.location >= count
+    else { return false }
+
+    var replacementRange = CFRange(
+        location: caretRange.location - count,
+        length: count
+    )
+    guard let replacementRangeValue = AXValueCreate(.cfRange, &replacementRange) else {
+        return false
+    }
+    guard AXUIElementSetAttributeValue(
+        focused,
+        kAXSelectedTextRangeAttribute as CFString,
+        replacementRangeValue
+    ) == .success else { return false }
+
+    if AXUIElementSetAttributeValue(
+        focused,
+        kAXSelectedTextAttribute as CFString,
+        text as CFString
+    ) == .success {
+        return true
+    }
+
+    // Some controls expose a readable selection range but reject selected
+    // text replacement. Restore the caret before falling back to key events.
+    var originalCaretRange = caretRange
+    if let originalCaretValue = AXValueCreate(.cfRange, &originalCaretRange) {
+        _ = AXUIElementSetAttributeValue(
+            focused,
+            kAXSelectedTextRangeAttribute as CFString,
+            originalCaretValue
+        )
+    }
+    return false
 }
 
 private func postKey(
