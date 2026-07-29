@@ -24,14 +24,15 @@ for in-memory integration matching and are not included in diagnostics or logs.
 Keyboard correction keeps `cure-voicer-input serve` alive behind a bounded
 JSON-lines protocol. A single native request selects the detected Russian or
 English input source with Carbon `TISSelectInputSource`, removes the bounded
-recent fragment with `CGEvent` Backspaces, and replays its physical keys with
-`CGEventPostToPid`. It does not select text or touch the clipboard, and the corrected
-layout remains active for subsequent typing. The helper verifies that the
+recent fragment with process-targeted `CGEvent` Backspaces, and writes the
+validated replacement as process-targeted Unicode. It does not select text or
+touch the clipboard, preserves valid English prefixes in mixed phrases, and the
+corrected layout remains active for subsequent typing. The helper verifies that the
 foreground process still matches the one captured when typing began before it
 posts any replacement events. Responses are schema-validated by
 the Electron main process, requests have timeouts, and no typed text is written
-to logs. The former one-shot System Events path remains a compatibility fallback
-for an outdated or unavailable helper.
+to logs. A bounded one-shot Unicode command remains a compatibility fallback for
+an outdated or unavailable persistent helper.
 
 The helper reports typed error codes. Compatibility fallback is allowed only
 when the helper did not start or rejects Accessibility/layout selection before
@@ -40,11 +41,13 @@ after deletion begins never retry, preventing double deletion. Users can scope
 keyboard correction from **Settings → Exceptions** by application name, bundle
 ID or executable path; protected fields remain excluded regardless of scope.
 
-The correction decision runs immediately after a separator with an 8 ms
-settling window. The 300 ms unfinished-word window remains longer so ordinary
-pauses inside a word do not cause partial replacements. The persistent input
-helper is prewarmed at startup, and physical replacement events use a 1 ms
-spacing to keep AppKit reliable without visible replay. Language
+The correction decision waits for a 120 ms quiet window after a separator.
+Unlike the previous 8 ms timer, this treats a space as part of a rapid typing
+burst and prevents the first key of the next word from racing the native
+delete/replace operation. The 300 ms unfinished-word window remains longer so
+ordinary pauses inside a word do not cause partial replacements. The persistent
+input helper is prewarmed at startup; bounded Backspace events use a 1 ms
+spacing and the replacement is emitted in Unicode chunks. Language
 selection itself uses deterministic keyboard mapping, dictionaries and
 character n-grams; no LLM is placed on this latency-sensitive path.
 The bundled general vocabulary contains balanced high-frequency Russian and

@@ -108,10 +108,10 @@ and fallback fact—not payload content.
   current buffered fragment. Mouse/application-switch input invalidates that context;
   unknown protection status fails closed and blocked applications are skipped.
 - Correction never reads or writes the clipboard. It first activates the
-  detected target layout; macOS then sends bounded Backspace events and replays
-  the captured physical letter/separator keys, while Windows uses bounded
-  Backspace plus Unicode `SendInput`. Key sequences exist only for the current
-  in-memory fragment and are never logged or persisted.
+  detected target layout; macOS then sends bounded process-targeted Backspace
+  and Unicode events, while Windows uses bounded Backspace plus Unicode
+  `SendInput`. Key sequences and the derived replacement exist only for the
+  current in-memory fragment and are never logged or persisted.
 
 ## Release security status
 

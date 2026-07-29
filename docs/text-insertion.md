@@ -29,8 +29,9 @@ return a typed outcome; it must not claim success after an OS call fails.
 - macOS direct input uses `cure-voicer-input`, which posts Unicode `CGEvent`s.
   Accessibility mode writes `AXSelectedText` on the focused element.
 - macOS automatic layout correction uses the same helper as a persistent
-  process. Layout selection, bounded deletion and physical-key replay happen in
-  one native operation, avoiding per-word AppleScript process startup.
+  process. Layout selection, bounded deletion and process-targeted Unicode
+  replacement happen in one native operation, avoiding per-word AppleScript
+  process startup and preserving mixed-language fragments.
 - Windows direct input uses Win32 `SendInput` with `KEYEVENTF_UNICODE` from a
   fixed PowerShell/C# bridge. Text is base64-encoded data, never executable
   command text.

@@ -22,8 +22,9 @@ The application currently provides:
   correction, or keyboard-layout correction without microphone features;
 - conservative local correction of high-confidence Russian/English layout
   mistakes such as `Ghbdtn` → `Привет`; correction switches to the detected
-  target layout, replays physical keys without the clipboard, and leaves that
-  layout active for continued typing. **Settings → Exceptions** can apply the
+  target layout, replaces the bounded fragment with process-targeted Unicode
+  without the clipboard, and leaves that layout active for continued typing.
+  **Settings → Exceptions** can apply the
   feature everywhere except a list, or only in explicitly selected apps.
 
 Audio and transcription stay on the device. The platform-specific runtime downloads

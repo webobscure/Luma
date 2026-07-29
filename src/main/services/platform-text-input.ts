@@ -250,20 +250,21 @@ export class PlatformTextInputService implements PlatformTextInputPort {
 
   async replaceRecentTextWithKeystrokes(
     characterCount: number,
+    replacement: string,
     keystrokes: readonly PhysicalKeyStroke[],
     targetLayout: SupportedKeyboardLayout,
     expectedProcessId?: number
   ): Promise<void> {
-    validatePhysicalReplacement(characterCount, keystrokes)
+    validatePhysicalReplacement(characterCount, replacement, keystrokes)
     if (process.platform !== 'darwin') {
-      throw new Error('Physical keystroke replacement is unsupported on this platform')
+      throw new Error('Native keyboard correction is unsupported on this platform')
     }
     if (this.macInputClient) {
       try {
         await this.macInputClient.correctRecentText(
           characterCount,
+          replacement,
           targetLayout,
-          keystrokes,
           expectedProcessId
         )
         return
@@ -276,53 +277,31 @@ export class PlatformTextInputService implements PlatformTextInputPort {
       }
     }
     await this.ensureKeyboardLayout(targetLayout)
-    const typingCommands = keystrokes.map((stroke) => {
-      const virtualKey = macVirtualKeyCodes[stroke.keycode]
-      if (virtualKey === undefined) throw new Error('Unsupported physical key')
-      return `key code ${virtualKey}${stroke.shiftKey ? ' using shift down' : ''}`
-    })
     await execFileAsync(
-      '/usr/bin/osascript',
+      this.macInputBinary,
       [
-        '-e',
-        [
-          'on run argv',
-          'set deletionCount to (item 1 of argv) as integer',
-          'tell application "System Events"',
-          'repeat deletionCount times',
-          'key code 51',
-          'end repeat',
-          ...typingCommands,
-          'end tell',
-          'end run'
-        ].join('\n'),
-        '--',
-        String(characterCount)
+        'replace',
+        String(characterCount),
+        encodeText(replacement)
       ],
       { timeout: 5_000 }
     )
   }
 }
 
-const macVirtualKeyCodes: Readonly<Record<number, number>> = {
-  16: 12, 17: 13, 18: 14, 19: 15, 20: 17, 21: 16, 22: 32, 23: 34, 24: 31,
-  25: 35, 30: 0, 31: 1, 32: 2, 33: 3, 34: 5, 35: 4, 36: 38, 37: 40,
-  38: 37, 44: 6, 45: 7, 46: 8, 47: 9, 48: 11, 49: 45, 50: 46,
-  39: 41, 40: 39, 41: 50, 26: 33, 27: 30, 51: 43, 52: 47,
-  57: 49, 28: 36, 15: 48
-}
-
 function validatePhysicalReplacement(
   characterCount: number,
+  replacement: string,
   keystrokes: readonly PhysicalKeyStroke[]
 ): void {
   if (
     !Number.isInteger(characterCount) ||
     characterCount < 1 ||
     characterCount > 128 ||
+    Array.from(replacement).length !== characterCount ||
     keystrokes.length !== characterCount
   ) {
-    throw new Error('Invalid physical replacement')
+    throw new Error('Invalid keyboard correction replacement')
   }
 }
 

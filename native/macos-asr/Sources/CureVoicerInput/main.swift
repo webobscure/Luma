@@ -48,13 +48,8 @@ private struct InputRequest: Decodable {
     let type: String
     let targetLayout: String?
     let deletionCount: Int?
+    let replacement: String?
     let expectedProcessId: Int32?
-    let keystrokes: [InputKeystroke]?
-}
-
-private struct InputKeystroke: Decodable {
-    let keycode: Int
-    let shiftKey: Bool
 }
 
 private struct InputResponse: Encodable {
@@ -201,8 +196,9 @@ private func serveRequests() {
                     let targetLayout = request.targetLayout,
                     let deletionCount = request.deletionCount,
                     (1...128).contains(deletionCount),
-                    let keystrokes = request.keystrokes,
-                    keystrokes.count == deletionCount
+                    let replacement = request.replacement,
+                    !replacement.isEmpty,
+                    replacement.utf8.count <= 2_048
                 else {
                     if !AXIsProcessTrusted() { throw InputError.accessibilityPermissionMissing }
                     throw InputError.invalidArguments
@@ -216,7 +212,7 @@ private func serveRequests() {
                 try ensureKeyboardLayout(targetLayout)
                 try replaceRecentText(
                     count: deletionCount,
-                    with: keystrokes,
+                    with: replacement,
                     processId: request.expectedProcessId
                 )
                 emitProtocol(.success(id: request.id, layout: currentKeyboardLayout()))
@@ -464,7 +460,7 @@ private func emitContext() throws {
     print(output)
 }
 
-private func typeUnicode(_ text: String) throws {
+private func typeUnicode(_ text: String, processId: Int32? = nil) throws {
     let units = Array(text.utf16)
     for start in stride(from: 0, to: units.count, by: 32) {
         let end = min(start + 32, units.count)
@@ -475,54 +471,31 @@ private func typeUnicode(_ text: String) throws {
         else { throw InputError.focusedElementUnavailable }
         keyDown.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
         keyUp.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
-        keyDown.post(tap: .cghidEventTap)
-        keyUp.post(tap: .cghidEventTap)
+        if let processId {
+            keyDown.postToPid(processId)
+            keyUp.postToPid(processId)
+        } else {
+            keyDown.post(tap: .cghidEventTap)
+            keyUp.post(tap: .cghidEventTap)
+        }
         usleep(2_000)
     }
 }
 
 private func replaceRecentText(count: Int, with text: String) throws {
-    for _ in 0..<count {
-        guard
-            let keyDown = CGEvent(keyboardEventSource: nil, virtualKey: 51, keyDown: true),
-            let keyUp = CGEvent(keyboardEventSource: nil, virtualKey: 51, keyDown: false)
-        else { throw InputError.focusedElementUnavailable }
-        keyDown.post(tap: .cghidEventTap)
-        keyUp.post(tap: .cghidEventTap)
-        usleep(1_000)
-    }
-    try typeUnicode(text)
+    try replaceRecentText(count: count, with: text, processId: nil)
 }
-
-private let macVirtualKeyCodes: [Int: CGKeyCode] = [
-    16: 12, 17: 13, 18: 14, 19: 15, 20: 17, 21: 16, 22: 32, 23: 34, 24: 31,
-    25: 35, 30: 0, 31: 1, 32: 2, 33: 3, 34: 5, 35: 4, 36: 38, 37: 40,
-    38: 37, 44: 6, 45: 7, 46: 8, 47: 9, 48: 11, 49: 45, 50: 46,
-    39: 41, 40: 39, 41: 50, 26: 33, 27: 30, 51: 43, 52: 47,
-    57: 49, 28: 36, 15: 48
-]
 
 private func replaceRecentText(
     count: Int,
-    with keystrokes: [InputKeystroke],
+    with text: String,
     processId: Int32?
 ) throws {
-    guard count == keystrokes.count else { throw InputError.invalidArguments }
     let source: CGEventSource? = nil
     for _ in 0..<count {
         try postKey(source: source, keycode: 51, shiftKey: false, processId: processId)
     }
-    for stroke in keystrokes {
-        guard let keycode = macVirtualKeyCodes[stroke.keycode] else {
-            throw InputError.invalidArguments
-        }
-        try postKey(
-            source: source,
-            keycode: keycode,
-            shiftKey: stroke.shiftKey,
-            processId: processId
-        )
-    }
+    try typeUnicode(text, processId: processId)
 }
 
 private func postKey(

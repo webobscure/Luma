@@ -13,6 +13,7 @@ export interface KeyboardCorrectionPlatformInput {
   ensureKeyboardLayout(layout: SupportedKeyboardLayout): Promise<void>
   replaceRecentTextWithKeystrokes(
     characterCount: number,
+    replacement: string,
     keystrokes: readonly PhysicalKeyStroke[],
     targetLayout: SupportedKeyboardLayout,
     expectedProcessId?: number
@@ -43,6 +44,7 @@ export class SafeKeyboardCorrectionInput implements KeyboardCorrectionInput {
       if (this.platform === 'darwin') {
         await this.input.replaceRecentTextWithKeystrokes(
           characterCount,
+          replacement,
           context.keystrokes,
           context.targetLayout,
           context.expectedProcessId

@@ -37,16 +37,13 @@ describe('MacInputHelperClient', () => {
     await expect(client.getActiveKeyboardLayout()).resolves.toBe('en')
     await expect(client.ensureKeyboardLayout('ru')).resolves.toBeUndefined()
     await expect(client.toggleKeyboardLayout()).resolves.toBe('ru')
-    await expect(client.correctRecentText(2, 'ru', [
-      { keycode: 35, shiftKey: false },
-      { keycode: 18, shiftKey: false }
-    ])).resolves.toBeUndefined()
+    await expect(client.correctRecentText(2, 'ру', 'ru')).resolves.toBeUndefined()
     expect(launches).toBe(1)
 
     client.dispose()
   })
 
-  it('marks only a pre-request startup failure as safe for compatibility fallback', async () => {
+  it('marks a pre-request startup failure as safe for compatibility fallback', async () => {
     const client = new MacInputHelperClient('unused-in-test', () =>
       spawn(process.execPath, ['-e', 'process.exit(1)'], {
         stdio: ['pipe', 'pipe', 'pipe']
@@ -73,13 +70,17 @@ process.stdin.once('data', (chunk) => {
     const client = new MacInputHelperClient('unused-in-test', () =>
       spawn(process.execPath, ['-e', source], { stdio: ['pipe', 'pipe', 'pipe'] }))
 
-    const error = await client.correctRecentText(1, 'ru', [
-      { keycode: 34, shiftKey: false }
-    ]).catch((caught: unknown) => caught)
+    const error = await client.correctRecentText(1, 'п', 'ru')
+      .catch((caught: unknown) => caught)
 
     expect(error).toBeInstanceOf(MacInputHelperRequestError)
     expect((error as MacInputHelperRequestError).code).toBe('ACCESSIBILITY_PERMISSION_MISSING')
     expect((error as MacInputHelperRequestError).safeToFallback).toBe(true)
     client.dispose()
+  })
+
+  it('allows fallback when an older helper rejects the new Unicode request shape', () => {
+    const error = new MacInputHelperRequestError('INVALID_REQUEST', 'Old protocol')
+    expect(error.safeToFallback).toBe(true)
   })
 })

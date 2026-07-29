@@ -14,7 +14,9 @@ const SPACE_KEY = 57
 const ENTER_KEY = 28
 const TAB_KEY = 15
 const MODIFIER_KEYS = new Set([29, 3613, 56, 3640, 42, 54, 3675, 3676])
-const SEPARATOR_SETTLE_MS = 8
+// A separator is not a real pause for a fast typist. Waiting for a short quiet
+// window keeps the next physical key out of the native delete/replace operation.
+const SEPARATOR_SETTLE_MS = 120
 const WORD_IDLE_MS = 300
 const MAX_BUFFERED_CHARACTERS = 120
 
@@ -276,7 +278,8 @@ export class KeyboardLayoutCorrectionService {
         allowSingleLetter: word.separator.length > 0
       })
     )
-    const allWordsNeedCorrection = corrections.every((correction) => correction !== null)
+    const trailingWordNeedsCorrection = corrections.at(-1) !== null
+    const hasCorrection = corrections.some((correction) => correction !== null)
     const replacement = bufferedWords.map((word, index) =>
       `${corrections[index]?.replacement ?? wordForLayout(word.strokes, layout)}${word.separator}`
     ).join('')
@@ -284,7 +287,12 @@ export class KeyboardLayoutCorrectionService {
       (total, word) => total + word.strokes.length + word.separator.length,
       0
     )
-    if (!allWordsNeedCorrection || characterCount < 1 || generation !== this.generation) {
+    if (
+      !hasCorrection ||
+      !trailingWordNeedsCorrection ||
+      characterCount < 1 ||
+      generation !== this.generation
+    ) {
       if (generation === this.generation) {
         const unfinishedWordCanContinue = this.words.length === 0 && this.strokes.length > 0
         if (!unfinishedWordCanContinue) this.reset()

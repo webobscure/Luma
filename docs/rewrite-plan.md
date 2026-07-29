@@ -356,9 +356,9 @@ Accessibility grant for the bundled helper. Focused-field inspection first uses
 the already authorized parent Electron process and rejects unknown or secure
 contexts. Correction buffers a short completed fragment and also flushes the
 last word after an idle pause, avoiding the race where fast typing cancelled
-every preceding word. It then switches to the target layout, uses Backspace and
-replays the physical keystrokes without selection or clipboard access, leaving
-the corrected layout active. The reported `ghbdtn rfr ltkf` and
+every preceding word. It then switches to the target layout and uses bounded,
+process-targeted Backspace and Unicode events without selection or clipboard
+access, leaving the corrected layout active. The reported `ghbdtn rfr ltkf` and
 `C dsltktybtv ntrcnf` cases have regression coverage.
 
 ### 2026-07-23 — missing-microphone handling
@@ -378,14 +378,14 @@ and closes the first-run window exactly once.
 Decision: keep language detection deterministic and move the latency-sensitive
 macOS replacement path into a persistent Swift process. The main process sends
 bounded, schema-validated commands; the helper selects the target input source,
-deletes the recent fragment and replays physical keys as one native operation.
-The separator settling window was reduced from 25 ms to 8 ms after moving
-replacement entirely into the persistent helper. The helper is prewarmed at
-startup, unfinished-word detection uses 300 ms, physical events use 1 ms
-spacing, and selected-text acquisition polls in 8 ms increments instead of a
-fixed 120 ms wait. The previous
-AppleScript implementation remains a compatibility fallback until packaged
-versions containing the new helper are ubiquitous.
+deletes the recent fragment and writes process-targeted Unicode as one native
+operation. A 120 ms post-separator quiet window prevents rapid next-word input
+from racing correction; unfinished-word detection uses 300 ms. Mixed phrases
+keep valid current-layout words while correcting a trailing wrong-layout
+segment. Bounded Backspace events use 1 ms spacing, and selected-text
+acquisition polls in 8 ms increments instead of a fixed 120 ms wait. A bounded
+one-shot Unicode helper command remains a compatibility fallback until packaged
+versions containing the new protocol are ubiquitous.
 
 Reason: an LLM would add inference latency without improving the deterministic
 mapping between physical Russian and English key positions. Profiling identified

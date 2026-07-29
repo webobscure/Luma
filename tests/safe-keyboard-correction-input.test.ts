@@ -7,7 +7,7 @@ const keystrokes = [
 ]
 
 describe('SafeKeyboardCorrectionInput', () => {
-  it('switches layout and replays physical keys without selection or clipboard on macOS', async () => {
+  it('uses a target-layout Unicode replacement without selection or clipboard on macOS', async () => {
     const calls: string[] = []
     const input = new SafeKeyboardCorrectionInput(
       {
@@ -18,8 +18,8 @@ describe('SafeKeyboardCorrectionInput', () => {
         replaceRecentText: async () => {
           calls.push('unicode')
         },
-        replaceRecentTextWithKeystrokes: async (count, strokes, targetLayout, processId) => {
-          calls.push(`physical:${count}:${strokes.length}:${targetLayout}:${processId}`)
+        replaceRecentTextWithKeystrokes: async (count, text, strokes, targetLayout, processId) => {
+          calls.push(`native:${count}:${text}:${strokes.length}:${targetLayout}:${processId}`)
         }
       },
       async (operation) => {
@@ -37,7 +37,7 @@ describe('SafeKeyboardCorrectionInput', () => {
       keystrokes
     })
 
-    expect(calls).toEqual(['suspend', 'physical:2:2:ru:42', 'resume'])
+    expect(calls).toEqual(['suspend', 'native:2:ру:2:ru:42', 'resume'])
   })
 
   it('leaves the target layout active and uses direct Unicode replacement on Windows', async () => {

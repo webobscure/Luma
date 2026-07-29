@@ -57,7 +57,7 @@ describe('KeyboardLayoutCorrectionService', () => {
       99
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.advanceTimersByTimeAsync(7)
+    await vi.advanceTimersByTimeAsync(119)
     expect(replaceRecentText).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(replaceRecentText).toHaveBeenCalledWith(
@@ -81,7 +81,7 @@ describe('KeyboardLayoutCorrectionService', () => {
     expect(replaceRecentText).not.toHaveBeenCalled()
 
     for (const keycode of [35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.advanceTimersByTimeAsync(8)
+    await vi.advanceTimersByTimeAsync(120)
 
     expect(replaceRecentText).toHaveBeenCalledWith(
       7,
@@ -99,7 +99,7 @@ describe('KeyboardLayoutCorrectionService', () => {
       99
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.advanceTimersByTimeAsync(8)
+    await vi.advanceTimersByTimeAsync(120)
     expect(replaceRecentText).not.toHaveBeenCalled()
   })
 
@@ -115,7 +115,7 @@ describe('KeyboardLayoutCorrectionService', () => {
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57, 30]) service.observe(event(keycode))
     resolveLayout('en')
-    await vi.advanceTimersByTimeAsync(8)
+    await vi.advanceTimersByTimeAsync(120)
     expect(replaceRecentText).not.toHaveBeenCalled()
   })
 
@@ -148,10 +148,73 @@ describe('KeyboardLayoutCorrectionService', () => {
       excluded.observe(event(keycode), { scope: 'all-except', applicationIds: ['Codex'] })
       allowed.observe(event(keycode), { scope: 'only', applicationIds: ['com.openai.codex'] })
     }
-    await vi.advanceTimersByTimeAsync(8)
+    await vi.advanceTimersByTimeAsync(120)
 
     expect(excludedReplacement).not.toHaveBeenCalled()
     expect(allowedReplacement).toHaveBeenCalledOnce()
+  })
+
+  it('waits for a real pause and corrects one rapid phrase instead of racing the next key', async () => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+
+    for (const character of 'ghbdtn rfr ltkf ') {
+      service.observe(asciiEvent(character))
+      await vi.advanceTimersByTimeAsync(20)
+    }
+
+    expect(replaceRecentText).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(replaceRecentText).toHaveBeenCalledWith(
+      16,
+      'привет как дела ',
+      expect.objectContaining({ targetLayout: 'ru', expectedProcessId: 42 })
+    )
+  })
+
+  it('preserves a valid English prefix while correcting the trailing Russian phrase', async () => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+
+    for (const character of 'hello ghbdtn ') {
+      service.observe(asciiEvent(character))
+      await vi.advanceTimersByTimeAsync(20)
+    }
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(replaceRecentText).toHaveBeenCalledWith(
+      13,
+      'hello привет ',
+      expect.objectContaining({ targetLayout: 'ru', expectedProcessId: 42 })
+    )
+  })
+
+  it('does not switch layout when a rapid phrase ends in a valid current-layout word', async () => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+
+    for (const character of 'ghbdtn hello ') {
+      service.observe(asciiEvent(character))
+      await vi.advanceTimersByTimeAsync(20)
+    }
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(replaceRecentText).not.toHaveBeenCalled()
   })
 
   it('manually flips the unfinished word after the shortcut modifiers reset live input', async () => {

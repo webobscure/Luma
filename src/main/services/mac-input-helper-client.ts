@@ -1,10 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import type {
-  PhysicalKeyStroke,
-  SupportedKeyboardLayout
-} from '../../modules/keyboard-layout/layout-correction'
+import type { SupportedKeyboardLayout } from '../../modules/keyboard-layout/layout-correction'
 
 const PROTOCOL_PREFIX = 'CVINPUT:'
 const MAX_PROTOCOL_BUFFER = 64 * 1024
@@ -49,7 +46,8 @@ export class MacInputHelperRequestError extends Error {
 
   get safeToFallback(): boolean {
     return this.code === 'ACCESSIBILITY_PERMISSION_MISSING' ||
-      this.code === 'KEYBOARD_LAYOUT_UNAVAILABLE'
+      this.code === 'KEYBOARD_LAYOUT_UNAVAILABLE' ||
+      this.code === 'INVALID_REQUEST'
   }
 }
 
@@ -98,16 +96,16 @@ export class MacInputHelperClient {
 
   async correctRecentText(
     deletionCount: number,
+    replacement: string,
     targetLayout: SupportedKeyboardLayout,
-    keystrokes: readonly PhysicalKeyStroke[],
     expectedProcessId?: number
   ): Promise<void> {
     await this.request({
       type: 'correct',
       deletionCount,
+      replacement,
       targetLayout,
-      expectedProcessId,
-      keystrokes
+      expectedProcessId
     })
   }
 
