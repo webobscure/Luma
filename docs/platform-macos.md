@@ -64,8 +64,10 @@ corrected locally to `npm run dev` and `npm run dist` without inference latency.
 The configurable `keyboard.switch-layout` action reads the active Russian or
 English source and selects the other source directly through the persistent
 native helper. It does not require the macOS “next input source” shortcut to be
-enabled. An older development helper falls back to the configured macOS symbolic
-shortcut without changing preferences or input state.
+enabled. A toggle is deliberately never retried after the native client accepts
+the request: a delayed acknowledgement may arrive after the source changed, and
+a fallback toggle would immediately change it back. The macOS symbolic shortcut
+is used only when no native client exists.
 The helper resolves and caches enabled input sources during background prewarm;
 `toggle-layout` considers only enabled, select-capable keyboard sources. This
 excludes English-language services such as Character Palette and PressAndHold
@@ -128,3 +130,10 @@ the stapled ticket before uploading artifacts. It also publishes the ZIP and
 `latest-mac.yml` required by electron-updater; the DMG alone is not a valid
 automatic-update feed. These checks cannot be completed locally without the
 project owner's Apple Developer credentials.
+
+An ad-hoc signed beta has a different code hash after every rebuild. macOS can
+therefore invalidate previously granted Microphone and Accessibility entries
+after an update even though the bundle identifier and installation path did not
+change. Curekey detects a denied microphone on the next explicit dictation
+attempt, shows a specific error and opens the Microphone privacy pane. Stable
+permission identity across updates requires a Developer ID signed release.

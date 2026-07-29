@@ -355,8 +355,8 @@ function createWindow(): BrowserWindow {
 
 function createOverlayWindow(): BrowserWindow {
   const window = new BrowserWindow({
-    width: 108,
-    height: 34,
+    width: 140,
+    height: 30,
     show: false,
     frame: false,
     transparent: true,

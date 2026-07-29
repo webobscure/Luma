@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeMicrophoneError } from '../src/renderer/audio-recorder'
+import {
+  MicrophonePermissionError,
+  normalizeMicrophoneError
+} from '../src/renderer/audio-recorder'
 
 describe('microphone errors', () => {
   it('explains when the system has no input device', () => {
@@ -16,6 +19,16 @@ describe('microphone errors', () => {
       true
     )
     expect(result.message).toContain('больше недоступен')
+  })
+
+  it('marks a denied permission so the UI can open macOS settings', () => {
+    const result = normalizeMicrophoneError(
+      new DOMException('Permission denied', 'NotAllowedError'),
+      false
+    )
+
+    expect(result).toBeInstanceOf(MicrophonePermissionError)
+    expect(result.message).toContain('Нет доступа к микрофону')
   })
 
   it('keeps an unknown error intact', () => {

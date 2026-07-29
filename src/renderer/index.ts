@@ -7,7 +7,11 @@ import type {
   RecordingState,
   SmartCorrectionStatus
 } from '../shared/contracts'
-import { AudioRecorder, normalizeMicrophoneError } from './audio-recorder'
+import {
+  AudioRecorder,
+  MicrophonePermissionError,
+  normalizeMicrophoneError
+} from './audio-recorder'
 import { SilenceDetector } from '../modules/dictation/silence-detector'
 import { mountReactFeatures } from './app/bootstrap'
 import { AppearanceController } from './app/appearance'
@@ -146,6 +150,11 @@ async function startRecording(): Promise<void> {
     }
   } catch (error) {
     recordingStartInProgress = false
+    if (error instanceof MicrophonePermissionError) {
+      microphonePermissionDenied = true
+      renderOnboardingPermissions()
+      void api?.openSystemSettings('microphone').catch(() => undefined)
+    }
     showError(error)
   }
 }

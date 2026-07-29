@@ -43,8 +43,8 @@ test('launches hardened settings UI and exposes only the typed preload surface',
       height: window.innerHeight,
       recordingActionType: typeof window.cureVoicerOverlay?.recordingAction
     }))).toEqual({
-      width: 108,
-      height: process.platform === 'win32' ? 39 : 34,
+      width: 140,
+      height: process.platform === 'win32' ? 39 : 30,
       recordingActionType: 'function'
     })
     await expect(page.locator('.sidebar-brand img')).toHaveAttribute(

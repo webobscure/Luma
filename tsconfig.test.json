@@ -42,6 +42,7 @@
     "src/main/services/keyboard-layout-correction.ts",
     "src/main/services/macos-global-input-monitor.ts",
     "src/main/services/mac-physical-keyboard.ts",
+    "src/main/services/mac-keyboard-layout-switch.ts",
     "src/main/services/mac-input-helper-client.ts",
     "src/main/services/modifier-gesture-state.ts",
     "src/main/services/safe-keyboard-correction-input.ts",

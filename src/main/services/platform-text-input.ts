@@ -23,6 +23,7 @@ import {
 } from '../../platform/macos/input-source-shortcut'
 import { MacInputHelperClient } from './mac-input-helper-client'
 import { replaceWithMacPhysicalKeyboard } from './mac-physical-keyboard'
+import { switchMacKeyboardLayoutOnce } from './mac-keyboard-layout-switch'
 
 const execFileAsync = promisify(execFile)
 
@@ -175,30 +176,23 @@ export class PlatformTextInputService implements PlatformTextInputPort {
 
   async switchKeyboardLayout(): Promise<void> {
     if (process.platform === 'darwin') {
-      if (this.macInputClient) {
-        try {
-          await this.macInputClient.toggleKeyboardLayout()
-          return
-        } catch {
-          // Older development helpers may not support the persistent protocol.
-          // Retain the configured system shortcut as a compatibility fallback.
+      await switchMacKeyboardLayoutOnce(this.macInputClient, async () => {
+        const { stdout } = await execFileAsync(
+          '/usr/bin/defaults',
+          ['read', 'com.apple.symbolichotkeys', 'AppleSymbolicHotKeys'],
+          { timeout: 3_000 }
+        )
+        const shortcut = parseMacInputSourceShortcut(stdout)
+        if (!shortcut) {
+          throw new Error('Enable the previous or next input source shortcut in macOS settings')
         }
-      }
-      const { stdout } = await execFileAsync(
-        '/usr/bin/defaults',
-        ['read', 'com.apple.symbolichotkeys', 'AppleSymbolicHotKeys'],
-        { timeout: 3_000 }
-      )
-      const shortcut = parseMacInputSourceShortcut(stdout)
-      if (!shortcut) {
-        throw new Error('Enable the previous or next input source shortcut in macOS settings')
-      }
-      await execFileAsync(
-        '/usr/bin/osascript',
-        ['-e', createMacInputSourceSwitchScript(shortcut)],
-        { timeout: 3_000 }
-      )
-      await wait(120)
+        await execFileAsync(
+          '/usr/bin/osascript',
+          ['-e', createMacInputSourceSwitchScript(shortcut)],
+          { timeout: 3_000 }
+        )
+        await wait(120)
+      })
       return
     }
     if (process.platform === 'win32') {

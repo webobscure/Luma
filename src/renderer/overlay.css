@@ -27,8 +27,8 @@ body {
 
 .pill-stage {
   display: grid;
-  width: 104px;
-  height: 32px;
+  width: 136px;
+  height: 28px;
   place-items: center;
   pointer-events: auto;
   -webkit-app-region: no-drag;
@@ -40,15 +40,15 @@ body {
 .voice-pill {
   position: relative;
   display: grid;
-  width: 96px;
-  height: 26px;
-  grid-template-columns: 20px minmax(44px, 1fr) 20px;
+  width: 128px;
+  height: 22px;
+  grid-template-columns: 16px minmax(76px, 1fr) 16px;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
+  gap: 3px;
+  padding: 2px 3px;
   overflow: hidden;
   border: 0.5px solid rgba(255, 255, 255, 0.2);
-  border-radius: 13px;
+  border-radius: 11px;
   background: rgba(16, 16, 18, 0.94);
   box-shadow:
     inset 0 0.5px rgba(255, 255, 255, 0.13),
@@ -77,8 +77,8 @@ body {
   position: relative;
   z-index: 2;
   display: grid;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   place-items: center;
   border: 0;
@@ -93,7 +93,7 @@ body {
 
 .overlay-action:hover { background: rgba(255, 255, 255, 0.23); }
 .overlay-action:active { transform: scale(0.92); }
-.overlay-action svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.25; }
+.overlay-action svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.25; }
 
 .complete-action {
   color: #111214;
@@ -105,7 +105,7 @@ body {
 .waveform {
   display: flex;
   min-width: 0;
-  height: 12px;
+  height: 10px;
   align-items: center;
   justify-content: center;
   gap: 1.5px;
@@ -113,7 +113,7 @@ body {
 
 .waveform i {
   width: 1.5px;
-  height: 7px;
+  height: 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.96);
   opacity: 0.92;
@@ -122,10 +122,10 @@ body {
   will-change: transform;
 }
 
-.waveform i:nth-child(2n) { height: 10px; }
-.waveform i:nth-child(3n) { height: 6px; }
-.waveform i:nth-child(5) { height: 12px; }
-.waveform i:nth-child(7) { height: 11px; }
+.waveform i:nth-child(2n) { height: 8px; }
+.waveform i:nth-child(3n) { height: 5px; }
+.waveform i:nth-child(5) { height: 10px; }
+.waveform i:nth-child(7) { height: 9px; }
 
 .overlay-caption {
   position: absolute;
@@ -138,8 +138,8 @@ body {
 
 body[data-state='idle'] .voice-pill,
 body[data-state='error'] .voice-pill {
-  width: 32px;
-  grid-template-columns: 0 minmax(24px, 1fr) 0;
+  width: 30px;
+  grid-template-columns: 0 minmax(22px, 1fr) 0;
   gap: 0;
   padding-inline: 4px;
   opacity: 0.82;
@@ -156,8 +156,8 @@ body[data-state='transcribing'] .overlay-action {
 }
 
 body[data-state='transcribing'] .voice-pill {
-  width: 46px;
-  grid-template-columns: 0 minmax(38px, 1fr) 0;
+  width: 54px;
+  grid-template-columns: 0 minmax(46px, 1fr) 0;
   gap: 0;
   padding-inline: 4px;
 }
