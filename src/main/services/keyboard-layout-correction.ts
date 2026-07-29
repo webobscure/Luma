@@ -14,9 +14,10 @@ const SPACE_KEY = 57
 const ENTER_KEY = 28
 const TAB_KEY = 15
 const MODIFIER_KEYS = new Set([29, 3613, 56, 3640, 42, 54, 3675, 3676])
-// A separator is not a real pause for a fast typist. Waiting for a short quiet
-// window keeps the next physical key out of the native delete/replace operation.
-const SEPARATOR_SETTLE_MS = 120
+// A completed word must be corrected before a fast typist reaches the next
+// character. The native helper keeps replacement serialized, so only a tiny
+// event-settle window is needed here.
+const SEPARATOR_SETTLE_MS = 8
 const WORD_IDLE_MS = 300
 const MAX_BUFFERED_CHARACTERS = 120
 

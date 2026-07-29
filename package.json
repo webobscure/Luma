@@ -1,6 +1,6 @@
 {
   "name": "cure-voicer",
-  "version": "0.1.1-beta.6",
+  "version": "0.1.1-beta.7",
   "private": true,
   "author": "Cure Voicer Contributors",
   "description": "Private, local-first desktop dictation for macOS and Windows.",
@@ -23,6 +23,7 @@
     "test": "vitest run",
     "test:smoke": "npm run build && node scripts/smoke-electron.mjs",
     "test:e2e": "npm run build && playwright test --config playwright.config.ts",
+    "test:macos-keyboard": "node scripts/test-macos-keyboard-correction.mjs",
     "release:verify": "node scripts/verify-release-tag.mjs",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build"
   },

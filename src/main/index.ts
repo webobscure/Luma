@@ -213,6 +213,8 @@ let holdKeyPressed = false
 let activeHoldKeyCode: number = UiohookKey.CtrlRight
 let hotkeyCaptureActive = false
 let hotkeyCaptureSafetyTimer: ReturnType<typeof setTimeout> | null = null
+let accessibilityPermissionPollTimer: ReturnType<typeof setInterval> | null = null
+let accessibilityPermissionPrompted = false
 let shortcutConflicts: string[] = []
 let modifierLayoutShortcutLatched = false
 let keyboardLayoutShortcutSuspended = false
@@ -752,6 +754,8 @@ function registerIpc(): void {
     const available = isGlobalInputAvailable()
     if (available && preferences.onboardingCompleted && !hotkeyCaptureActive) {
       configureRecordingActivation(preferences)
+    } else if (!available) {
+      monitorAccessibilityPermission()
     }
     return available
   })
@@ -1292,17 +1296,28 @@ function configureRecordingActivation(nextPreferences: AppPreferences): void {
       process.platform === 'darwin' &&
       !systemPreferences.isTrustedAccessibilityClient(false)
     ) {
+      console.warn(
+        'Global keyboard features are waiting for macOS Accessibility permission'
+      )
+      requestAndMonitorAccessibilityPermission()
       registerSecondaryShortcuts(nextPreferences)
       return
     }
+    stopAccessibilityPermissionMonitor()
     if (dictationEnabled) activeHoldKeyCode = holdKeyCode(nextPreferences.holdKey)
     uIOhook.on('keydown', handleGlobalKeyDown)
     uIOhook.on('keyup', handleGlobalKeyUp)
     if (keyboardCorrectionEnabled) uIOhook.on('mouseup', handleGlobalMouseUp)
     uIOhook.start()
     keyboardHookRunning = true
+    console.info('Global keyboard hook started', {
+      dictationEnabled,
+      keyboardCorrectionEnabled
+    })
     if (keyboardCorrectionEnabled) keyboardLayoutCorrection.prepare()
   }
+
+  if (!needsKeyboardHook) stopAccessibilityPermissionMonitor()
 
   if (
     dictationEnabled &&
@@ -1551,6 +1566,56 @@ function isGlobalInputAvailable(): boolean {
     process.platform !== 'darwin' ||
     systemPreferences.isTrustedAccessibilityClient(false)
   )
+}
+
+function requestAndMonitorAccessibilityPermission(): void {
+  if (process.platform !== 'darwin') return
+  if (!accessibilityPermissionPrompted) {
+    accessibilityPermissionPrompted = true
+    systemPreferences.isTrustedAccessibilityClient(true)
+  }
+  monitorAccessibilityPermission()
+}
+
+function monitorAccessibilityPermission(): void {
+  if (process.platform !== 'darwin' || accessibilityPermissionPollTimer) return
+  accessibilityPermissionPollTimer = setInterval(() => {
+    if (applicationResourcesDisposed) {
+      stopAccessibilityPermissionMonitor()
+      return
+    }
+    if (!preferences.onboardingCompleted || hotkeyCaptureActive) return
+    if (!requiresKeyboardHook(preferences)) {
+      stopAccessibilityPermissionMonitor()
+      return
+    }
+    if (!systemPreferences.isTrustedAccessibilityClient(false)) return
+
+    console.info('macOS Accessibility permission granted; starting global keyboard hook')
+    stopAccessibilityPermissionMonitor()
+    try {
+      configureRecordingActivation(preferences)
+    } catch (error) {
+      console.warn('Could not start global keyboard hook after permission grant', error)
+    }
+  }, 1_000)
+}
+
+function stopAccessibilityPermissionMonitor(): void {
+  if (!accessibilityPermissionPollTimer) return
+  clearInterval(accessibilityPermissionPollTimer)
+  accessibilityPermissionPollTimer = null
+}
+
+function requiresKeyboardHook(nextPreferences: AppPreferences): boolean {
+  return productModeHasKeyboardCorrection(nextPreferences.productMode) || (
+    productModeHasDictation(nextPreferences.productMode) &&
+    nextPreferences.activationMode === 'hold'
+  ) || parseModifierOnlyShortcut(
+    nextPreferences.shortcutBindings['keyboard.switch-layout'] ?? ''
+  ) !== null || parseSingleModifierShortcut(
+    nextPreferences.shortcutBindings['keyboard.correct-selection-or-word'] ?? ''
+  ) !== null
 }
 
 function stopKeyboardHook(): void {
@@ -2444,6 +2509,7 @@ function disposeApplicationResources(): void {
   if (overlayMoveSaveTimer) clearTimeout(overlayMoveSaveTimer)
   hotkeyCaptureSafetyTimer = null
   overlayMoveSaveTimer = null
+  stopAccessibilityPermissionMonitor()
   globalShortcut.unregisterAll()
   stopKeyboardHook()
   endOverlayDrag()

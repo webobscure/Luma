@@ -57,7 +57,7 @@ describe('KeyboardLayoutCorrectionService', () => {
       99
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.advanceTimersByTimeAsync(119)
+    await vi.advanceTimersByTimeAsync(7)
     expect(replaceRecentText).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(replaceRecentText).toHaveBeenCalledWith(
@@ -100,7 +100,7 @@ describe('KeyboardLayoutCorrectionService', () => {
     expect(replaceRecentText).not.toHaveBeenCalled()
 
     for (const keycode of [35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.advanceTimersByTimeAsync(120)
+    await vi.advanceTimersByTimeAsync(8)
 
     expect(replaceRecentText).toHaveBeenCalledWith(
       7,
@@ -118,7 +118,7 @@ describe('KeyboardLayoutCorrectionService', () => {
       99
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57]) service.observe(event(keycode))
-    await vi.advanceTimersByTimeAsync(120)
+    await vi.advanceTimersByTimeAsync(8)
     expect(replaceRecentText).not.toHaveBeenCalled()
   })
 
@@ -146,7 +146,7 @@ describe('KeyboardLayoutCorrectionService', () => {
     )
 
     for (const character of 'ghbdtn ') service.observe(asciiEvent(character))
-    await vi.advanceTimersByTimeAsync(120)
+    await vi.advanceTimersByTimeAsync(8)
 
     expect(getKeyboardCorrectionApplication).toHaveBeenCalledOnce()
     expect(getActiveApplication).not.toHaveBeenCalled()
@@ -169,7 +169,7 @@ describe('KeyboardLayoutCorrectionService', () => {
     )
     for (const keycode of [34, 35, 48, 32, 20, 49, 57, 30]) service.observe(event(keycode))
     resolveLayout('en')
-    await vi.advanceTimersByTimeAsync(120)
+    await vi.advanceTimersByTimeAsync(8)
     expect(replaceRecentText).not.toHaveBeenCalled()
   })
 
@@ -202,13 +202,13 @@ describe('KeyboardLayoutCorrectionService', () => {
       excluded.observe(event(keycode), { scope: 'all-except', applicationIds: ['Codex'] })
       allowed.observe(event(keycode), { scope: 'only', applicationIds: ['com.openai.codex'] })
     }
-    await vi.advanceTimersByTimeAsync(120)
+    await vi.advanceTimersByTimeAsync(8)
 
     expect(excludedReplacement).not.toHaveBeenCalled()
     expect(allowedReplacement).toHaveBeenCalledOnce()
   })
 
-  it('waits for a real pause and corrects one rapid phrase instead of racing the next key', async () => {
+  it('corrects each completed word before the next fast keystroke', async () => {
     vi.useFakeTimers()
     const replaceRecentText = vi.fn(async () => undefined)
     const service = new KeyboardLayoutCorrectionService(
@@ -222,11 +222,22 @@ describe('KeyboardLayoutCorrectionService', () => {
       await vi.advanceTimersByTimeAsync(20)
     }
 
-    expect(replaceRecentText).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(100)
-    expect(replaceRecentText).toHaveBeenCalledWith(
-      16,
-      'привет как дела ',
+    expect(replaceRecentText).toHaveBeenNthCalledWith(
+      1,
+      7,
+      'привет ',
+      expect.objectContaining({ targetLayout: 'ru', expectedProcessId: 42 })
+    )
+    expect(replaceRecentText).toHaveBeenNthCalledWith(
+      2,
+      4,
+      'как ',
+      expect.objectContaining({ targetLayout: 'ru', expectedProcessId: 42 })
+    )
+    expect(replaceRecentText).toHaveBeenNthCalledWith(
+      3,
+      5,
+      'дела ',
       expect.objectContaining({ targetLayout: 'ru', expectedProcessId: 42 })
     )
   })
@@ -244,16 +255,14 @@ describe('KeyboardLayoutCorrectionService', () => {
       service.observe(asciiEvent(character))
       await vi.advanceTimersByTimeAsync(20)
     }
-    await vi.advanceTimersByTimeAsync(100)
-
     expect(replaceRecentText).toHaveBeenCalledWith(
-      13,
-      'hello привет ',
+      7,
+      'привет ',
       expect.objectContaining({ targetLayout: 'ru', expectedProcessId: 42 })
     )
   })
 
-  it('does not switch layout when a rapid phrase ends in a valid current-layout word', async () => {
+  it('does not switch layout for a valid current-layout word', async () => {
     vi.useFakeTimers()
     const replaceRecentText = vi.fn(async () => undefined)
     const service = new KeyboardLayoutCorrectionService(
@@ -262,11 +271,10 @@ describe('KeyboardLayoutCorrectionService', () => {
       99
     )
 
-    for (const character of 'ghbdtn hello ') {
+    for (const character of 'hello ') {
       service.observe(asciiEvent(character))
       await vi.advanceTimersByTimeAsync(20)
     }
-    await vi.advanceTimersByTimeAsync(100)
 
     expect(replaceRecentText).not.toHaveBeenCalled()
   })

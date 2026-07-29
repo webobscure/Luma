@@ -9,11 +9,16 @@ npm test
 npm run build
 npm run test:smoke
 npm run test:e2e
+npm run test:macos-keyboard
 ```
 
 `npm run check` runs typecheck, lint, unit tests and the production build. The
 Electron smoke test is separate because it opens a real application process and
 may require desktop permissions in a sandboxed development environment.
+`test:macos-keyboard` opens a temporary unsaved TextEdit document and verifies
+native RU/EN word replacement plus the final input source without touching the
+clipboard. It requires macOS Accessibility permission and an installed app at
+`/Applications/Cure Voicer.app` (override with `CURE_VOICER_APP_PATH`).
 
 ## Current suites
 

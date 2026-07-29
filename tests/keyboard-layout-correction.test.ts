@@ -55,6 +55,19 @@ describe('keyboard layout correction', () => {
     }
   })
 
+  it('corrects the reported conversational phrases', () => {
+    const examples = new Map([
+      ['yerf', 'нука'],
+      ['ghjdthbv', 'проверим'],
+      ['nt,z', 'тебя'],
+      ['djj,ot', 'вообще'],
+      ['hf,jnftim', 'работаешь']
+    ])
+    for (const [typed, replacement] of examples) {
+      expect(findLayoutCorrection(physicalWord(typed), 'en')?.replacement).toBe(replacement)
+    }
+  })
+
   it('keeps representative common English words in the English layout', () => {
     for (const word of ['always', 'another', 'because', 'possible', 'problem', 'today']) {
       expect(findLayoutCorrection(physicalWord(word), 'en')).toBeNull()

@@ -61,6 +61,7 @@ npm test
 npm run build
 npm run test:smoke
 npm run test:e2e
+npm run test:macos-keyboard
 ```
 
 Run all non-GUI checks:
