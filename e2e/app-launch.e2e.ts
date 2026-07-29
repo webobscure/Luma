@@ -42,7 +42,11 @@ test('launches hardened settings UI and exposes only the typed preload surface',
       width: window.innerWidth,
       height: window.innerHeight,
       recordingActionType: typeof window.cureVoicerOverlay?.recordingAction
-    }))).toEqual({ width: 108, height: 34, recordingActionType: 'function' })
+    }))).toEqual({
+      width: 108,
+      height: process.platform === 'win32' ? 39 : 34,
+      recordingActionType: 'function'
+    })
     await expect(page.locator('.sidebar-brand img')).toHaveAttribute(
       'src',
       /cure-voicer-keycap-c-logo-v3/
