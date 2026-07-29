@@ -71,9 +71,9 @@ function render(timestamp: number): void {
       const centerWeight = 1 -
         Math.abs(index - (waveformBars.length - 1) / 2) / waveformBars.length
       const scale = 0.2 +
-        fastLevel * (0.38 + wave * 0.56) * centerWeight +
-        transient * 0.2
-      bar.style.transform = `scaleY(${Math.min(1.15, scale).toFixed(3)})`
+        fastLevel * (0.32 + wave * 0.42) * centerWeight +
+        transient * 0.12
+      bar.style.transform = `scaleY(${Math.min(0.92, scale).toFixed(3)})`
       bar.style.opacity = (0.62 + fastLevel * 0.34 + wave * 0.04).toFixed(3)
     })
   } else if (currentState === 'idle' || currentState === 'error') {

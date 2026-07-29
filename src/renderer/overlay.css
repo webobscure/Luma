@@ -27,8 +27,8 @@ body {
 
 .pill-stage {
   display: grid;
-  width: 216px;
-  height: 60px;
+  width: 150px;
+  height: 42px;
   place-items: center;
   pointer-events: auto;
   -webkit-app-region: no-drag;
@@ -40,20 +40,20 @@ body {
 .voice-pill {
   position: relative;
   display: grid;
-  width: 194px;
-  height: 50px;
-  grid-template-columns: 38px minmax(72px, 1fr) 38px;
+  width: 132px;
+  height: 34px;
+  grid-template-columns: 26px minmax(56px, 1fr) 26px;
   align-items: center;
-  gap: 8px;
-  padding: 5px;
+  gap: 4px;
+  padding: 4px;
   overflow: hidden;
   border: 0.5px solid rgba(255, 255, 255, 0.2);
-  border-radius: 25px;
+  border-radius: 17px;
   background: rgba(16, 16, 18, 0.94);
   box-shadow:
     inset 0 0.5px rgba(255, 255, 255, 0.13),
-    0 8px 24px rgba(0, 0, 0, 0.26),
-    0 2px 7px rgba(0, 0, 0, 0.3);
+    0 5px 14px rgba(0, 0, 0, 0.24),
+    0 1px 4px rgba(0, 0, 0, 0.3);
   -webkit-backdrop-filter: blur(22px) saturate(1.2);
   backdrop-filter: blur(22px) saturate(1.2);
   transition:
@@ -77,8 +77,8 @@ body {
   position: relative;
   z-index: 2;
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   place-items: center;
   border: 0;
@@ -93,7 +93,7 @@ body {
 
 .overlay-action:hover { background: rgba(255, 255, 255, 0.23); }
 .overlay-action:active { transform: scale(0.92); }
-.overlay-action svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.25; }
+.overlay-action svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.25; }
 
 .complete-action {
   color: #111214;
@@ -105,15 +105,15 @@ body {
 .waveform {
   display: flex;
   min-width: 0;
-  height: 30px;
+  height: 18px;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .waveform i {
-  width: 3px;
-  height: 18px;
+  width: 2px;
+  height: 11px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.96);
   opacity: 0.92;
@@ -122,10 +122,10 @@ body {
   will-change: transform;
 }
 
-.waveform i:nth-child(2n) { height: 24px; }
-.waveform i:nth-child(3n) { height: 14px; }
-.waveform i:nth-child(5) { height: 28px; }
-.waveform i:nth-child(7) { height: 26px; }
+.waveform i:nth-child(2n) { height: 15px; }
+.waveform i:nth-child(3n) { height: 9px; }
+.waveform i:nth-child(5) { height: 18px; }
+.waveform i:nth-child(7) { height: 17px; }
 
 .overlay-caption {
   position: absolute;
@@ -138,12 +138,12 @@ body {
 
 body[data-state='idle'] .voice-pill,
 body[data-state='error'] .voice-pill {
-  width: 70px;
-  grid-template-columns: 0 minmax(54px, 1fr) 0;
+  width: 48px;
+  grid-template-columns: 0 minmax(36px, 1fr) 0;
   gap: 0;
-  padding-inline: 8px;
+  padding-inline: 6px;
   opacity: 0.82;
-  transform: translateY(5px) scale(0.92);
+  transform: translateY(3px) scale(0.92);
 }
 
 body[data-state='idle'] .overlay-action,
@@ -156,10 +156,10 @@ body[data-state='transcribing'] .overlay-action {
 }
 
 body[data-state='transcribing'] .voice-pill {
-  width: 94px;
-  grid-template-columns: 0 minmax(78px, 1fr) 0;
+  width: 68px;
+  grid-template-columns: 0 minmax(56px, 1fr) 0;
   gap: 0;
-  padding-inline: 8px;
+  padding-inline: 6px;
 }
 
 body[data-state='starting'] .waveform i,

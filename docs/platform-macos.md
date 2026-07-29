@@ -9,8 +9,6 @@ Required permissions:
 - Microphone for renderer audio capture.
 - Accessibility for global hold-key input, Unicode events, focused-element
   inspection and accessibility insertion.
-- Input Monitoring may be required by macOS for the global keyboard hook on
-  some system configurations.
 
 The input helper accepts fixed commands plus bounded counts and base64 UTF-8
 data. Keyboard layout detection does not require the helper to receive a second
@@ -34,6 +32,15 @@ the Electron main process, requests have timeouts, and no typed text is written
 to logs. A bounded one-shot Unicode command remains a compatibility fallback for
 an outdated or unavailable persistent helper.
 
+Global physical-key observation uses the same bundled helper in `monitor`
+mode instead of running `uiohook`'s macOS event tap inside Electron. Its native
+callback always returns the original event and writes only key codes and
+modifier flags to a non-blocking pipe; it never sends the typed text. This
+isolates Electron stalls from macOS input delivery. A full pipe may drop an
+observation but cannot delay the user's keyboard or mouse. The parent validates
+every protocol line, restarts a failed monitor with bounded backoff and stops
+after repeated failures.
+
 The helper reports typed error codes. Compatibility fallback is allowed only
 when the helper did not start or rejects Accessibility/layout selection before
 posting an event. Timeouts, target-process changes and failures that could occur
@@ -41,10 +48,10 @@ after deletion begins never retry, preventing double deletion. Users can scope
 keyboard correction from **Settings → Exceptions** by application name, bundle
 ID or executable path; protected fields remain excluded regardless of scope.
 
-The correction decision waits for a 120 ms quiet window after a separator.
-Unlike the previous 8 ms timer, this treats a space as part of a rapid typing
-burst and prevents the first key of the next word from racing the native
-delete/replace operation. The 300 ms unfinished-word window remains longer so
+The correction decision uses an 8 ms event-settle window after a separator.
+If the next word starts first, the timer is cancelled and both words stay in a
+single bounded buffer, preventing replacement from racing a fast typist. The
+300 ms unfinished-word window remains longer so
 ordinary pauses inside a word do not cause partial replacements. The persistent
 input helper is prewarmed at startup; bounded Backspace events use a 1 ms
 spacing and the replacement is emitted in Unicode chunks. Language
@@ -71,8 +78,8 @@ the actual target source before acknowledging each request, so a successful
 response means the system layout really changed.
 
 `Shift+Option` is a modifier-only shortcut and therefore cannot be registered
-with Electron `globalShortcut`. It is captured and executed by the same bounded
-global keyboard hook used for hold-to-talk and keyboard correction, with a latch
+with Electron `globalShortcut`. It is captured and executed by the native
+global input monitor used for hold-to-talk and keyboard correction, with a latch
 that permits only one layout change per press. Accessibility permission is
 required. The hook tracks physically pressed modifiers instead of relying on
 event flags that macOS may update out of order. Once modifiers form a chord,

@@ -37,6 +37,7 @@ clipboard. It requires macOS Accessibility permission and an installed app at
 - insertion provider/fallback/focus/security policy tests;
 - multi-format clipboard transaction, ownership and concurrency tests;
 - platform input capability and mixed-Unicode tests;
+- native macOS input-monitor protocol validation without starting a live event tap;
 - SQLite migration/retention and secret-vault tests;
 - Playwright Electron launch, renderer sandbox and preload-capability E2E.
 

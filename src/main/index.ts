@@ -91,6 +91,8 @@ import {
   migrateShortcutBindings,
   SHORTCUT_DEFAULTS_VERSION
 } from '../shared/shortcut-defaults'
+import { MacGlobalInputMonitor } from './services/macos-global-input-monitor'
+import { resolveMacInputBinary } from './services/platform-text-input'
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
 const smokeTestMode = process.env.CURE_VOICER_SMOKE_TEST === '1'
@@ -147,6 +149,9 @@ const keyboardLayoutCorrection = new KeyboardLayoutCorrectionService(
     )
   }
 )
+const macGlobalInputMonitor = process.platform === 'darwin'
+  ? new MacGlobalInputMonitor(resolveMacInputBinary())
+  : null
 
 let mainWindow: BrowserWindow | null = null
 let overlayWindow: BrowserWindow | null = null
@@ -350,8 +355,8 @@ function createWindow(): BrowserWindow {
 
 function createOverlayWindow(): BrowserWindow {
   const window = new BrowserWindow({
-    width: 224,
-    height: 64,
+    width: 154,
+    height: 44,
     show: false,
     frame: false,
     transparent: true,
@@ -1324,12 +1329,30 @@ function configureRecordingActivation(nextPreferences: AppPreferences): void {
     }
     stopAccessibilityPermissionMonitor()
     if (dictationEnabled) activeHoldKeyCode = holdKeyCode(nextPreferences.holdKey)
-    uIOhook.on('keydown', handleGlobalKeyDown)
-    uIOhook.on('keyup', handleGlobalKeyUp)
-    if (keyboardCorrectionEnabled) uIOhook.on('mouseup', handleGlobalMouseUp)
-    uIOhook.start()
+    if (macGlobalInputMonitor) {
+      macGlobalInputMonitor.start({
+        keyDown: handleGlobalKeyDown,
+        keyUp: handleGlobalKeyUp,
+        mouseUp: handleGlobalMouseUp,
+        ready: () => {
+          console.info('Native macOS keyboard monitor started', {
+            dictationEnabled,
+            keyboardCorrectionEnabled
+          })
+        },
+        failure: (error) => {
+          keyboardHookRunning = false
+          console.warn('Native macOS keyboard monitor stopped', error.name)
+        }
+      })
+    } else {
+      uIOhook.on('keydown', handleGlobalKeyDown)
+      uIOhook.on('keyup', handleGlobalKeyUp)
+      if (keyboardCorrectionEnabled) uIOhook.on('mouseup', handleGlobalMouseUp)
+      uIOhook.start()
+    }
     keyboardHookRunning = true
-    console.info('Global keyboard hook started', {
+    console.info('Global keyboard monitoring requested', {
       dictationEnabled,
       keyboardCorrectionEnabled
     })
@@ -1643,11 +1666,15 @@ function stopKeyboardHook(): void {
   modifierGestureState.reset()
   resetManualCorrectionModifierState()
   keyboardLayoutCorrection.reset()
-  uIOhook.removeListener('keydown', handleGlobalKeyDown)
-  uIOhook.removeListener('keyup', handleGlobalKeyUp)
-  uIOhook.removeListener('mouseup', handleGlobalMouseUp)
+  if (macGlobalInputMonitor) {
+    macGlobalInputMonitor.stop()
+  } else {
+    uIOhook.removeListener('keydown', handleGlobalKeyDown)
+    uIOhook.removeListener('keyup', handleGlobalKeyUp)
+    uIOhook.removeListener('mouseup', handleGlobalMouseUp)
+  }
   if (!keyboardHookRunning) return
-  uIOhook.stop()
+  if (!macGlobalInputMonitor) uIOhook.stop()
   keyboardHookRunning = false
 }
 

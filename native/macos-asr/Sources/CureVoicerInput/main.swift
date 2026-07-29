@@ -2,6 +2,7 @@ import ApplicationServices
 import AppKit
 import Carbon
 import CoreGraphics
+import Darwin
 import Foundation
 
 private enum InputError: LocalizedError {
@@ -100,6 +101,10 @@ struct CureVoicerInput {
         do {
             guard CommandLine.arguments.count >= 2 else { throw InputError.invalidArguments }
             let command = CommandLine.arguments[1]
+            if command == "monitor" {
+                try monitorGlobalInput()
+                return
+            }
             if command == "serve" {
                 serveRequests()
                 return
@@ -157,6 +162,109 @@ struct CureVoicerInput {
             exit(EXIT_FAILURE)
         }
     }
+}
+
+private final class GlobalInputMonitorContext: @unchecked Sendable {
+    var eventTap: CFMachPort?
+}
+
+private func monitorGlobalInput() throws {
+    guard AXIsProcessTrusted() else { throw InputError.accessibilityPermissionMissing }
+    let eventMask =
+        CGEventMask(1 << CGEventType.keyDown.rawValue) |
+        CGEventMask(1 << CGEventType.keyUp.rawValue) |
+        CGEventMask(1 << CGEventType.flagsChanged.rawValue) |
+        CGEventMask(1 << CGEventType.leftMouseUp.rawValue) |
+        CGEventMask(1 << CGEventType.rightMouseUp.rawValue) |
+        CGEventMask(1 << CGEventType.otherMouseUp.rawValue)
+    let context = GlobalInputMonitorContext()
+    let contextPointer = Unmanaged.passUnretained(context).toOpaque()
+    guard let eventTap = CGEvent.tapCreate(
+        tap: .cgSessionEventTap,
+        place: .headInsertEventTap,
+        options: .defaultTap,
+        eventsOfInterest: eventMask,
+        callback: globalInputMonitorCallback,
+        userInfo: contextPointer
+    ) else {
+        throw InputError.accessibilityPermissionMissing
+    }
+    context.eventTap = eventTap
+    guard let runLoopSource = CFMachPortCreateRunLoopSource(nil, eventTap, 0) else {
+        throw InputError.focusedElementUnavailable
+    }
+    emitProtocol(.ready())
+    // A full stdout pipe must never delay the event-tap callback. Dropping a
+    // diagnostic input event is safer than stalling macOS input delivery.
+    let stdoutFlags = fcntl(STDOUT_FILENO, F_GETFL)
+    if stdoutFlags >= 0 { _ = fcntl(STDOUT_FILENO, F_SETFL, stdoutFlags | O_NONBLOCK) }
+    CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
+    CGEvent.tapEnable(tap: eventTap, enable: true)
+    withExtendedLifetime(context) { CFRunLoopRun() }
+}
+
+private let globalInputMonitorCallback: CGEventTapCallBack = {
+    _, eventType, event, contextPointer in
+    if eventType == .tapDisabledByTimeout || eventType == .tapDisabledByUserInput {
+        if let contextPointer {
+            let context = Unmanaged<GlobalInputMonitorContext>
+                .fromOpaque(contextPointer)
+                .takeUnretainedValue()
+            if let eventTap = context.eventTap {
+                CGEvent.tapEnable(tap: eventTap, enable: true)
+            }
+        }
+        return Unmanaged.passUnretained(event)
+    }
+
+    if eventType == .leftMouseUp || eventType == .rightMouseUp || eventType == .otherMouseUp {
+        emitGlobalInputEvent(kind: "mouseup", keycode: 0, event: event)
+        return Unmanaged.passUnretained(event)
+    }
+
+    let kind: String
+    let macKeycode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
+    if eventType == .flagsChanged {
+        kind = CGEventSource.keyState(.combinedSessionState, key: macKeycode)
+            ? "keydown"
+            : "keyup"
+    } else {
+        kind = eventType == .keyDown ? "keydown" : "keyup"
+    }
+    guard let keycode = canonicalKeycode(for: macKeycode) else {
+        emitGlobalInputEvent(kind: kind, keycode: 100_000 + Int(macKeycode), event: event)
+        return Unmanaged.passUnretained(event)
+    }
+    emitGlobalInputEvent(kind: kind, keycode: keycode, event: event)
+    return Unmanaged.passUnretained(event)
+}
+
+private func emitGlobalInputEvent(kind: String, keycode: Int, event: CGEvent) {
+    let flags = event.flags
+    let json = "\(protocolPrefix){\"event\":\"\(kind)\",\"keycode\":\(keycode)," +
+        "\"altKey\":\(flags.contains(.maskAlternate))," +
+        "\"ctrlKey\":\(flags.contains(.maskControl))," +
+        "\"metaKey\":\(flags.contains(.maskCommand))," +
+        "\"shiftKey\":\(flags.contains(.maskShift))}\n"
+    json.withCString { pointer in
+        _ = Darwin.write(STDOUT_FILENO, pointer, strlen(pointer))
+    }
+}
+
+private func canonicalKeycode(for keycode: CGKeyCode) -> Int? {
+    let keycodes: [CGKeyCode: Int] = [
+        0: 30, 1: 31, 2: 32, 3: 33, 4: 35, 5: 34, 6: 44, 7: 45,
+        8: 46, 9: 47, 11: 48, 12: 16, 13: 17, 14: 18, 15: 19, 16: 21,
+        17: 20, 18: 2, 19: 3, 20: 4, 21: 5, 22: 7, 23: 6, 24: 13,
+        25: 10, 26: 8, 27: 12, 28: 9, 29: 11, 30: 27, 31: 24,
+        32: 22, 33: 26, 34: 23, 35: 25, 36: 28, 37: 38, 38: 36,
+        39: 40, 40: 37, 41: 39, 42: 43, 43: 51, 44: 53, 45: 49,
+        46: 50, 47: 52, 48: 15, 49: 57, 50: 41, 51: 14, 53: 1,
+        54: 3676, 55: 3675, 56: 42, 57: 58, 58: 56, 59: 29, 60: 54,
+        61: 3640, 62: 3613, 97: 64, 98: 65, 100: 66, 101: 67,
+        103: 87, 109: 68, 111: 88
+    ]
+    return keycodes[keycode]
 }
 
 private func emitKeyboardLayout() {
