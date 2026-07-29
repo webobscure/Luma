@@ -104,7 +104,7 @@ const rendererPolicy = new RendererPolicy({
   developmentUrl: process.env.ELECTRON_RENDERER_URL
 })
 const defaultAccelerator = 'CommandOrControl+Shift+Space'
-const releasesPageUrl = 'https://github.com/webobscure/cure-voicer/releases'
+const releasesPageUrl = 'https://github.com/webobscure/curekey/releases'
 const defaultHoldKey: HoldKey =
   process.platform === 'darwin' ? 'right-option' : 'right-control'
 const MANUAL_MODIFIER_HOLD_DELAY_MS = 220

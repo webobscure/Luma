@@ -7,7 +7,9 @@ import path from 'node:path'
 test('launches hardened settings UI and exposes only the typed preload surface', async () => {
   const userData = await mkdtemp(path.join(os.tmpdir(), 'cure-voicer-e2e-'))
   const application = await electron.launch({
-    args: ['.'],
+    // The scenario intentionally starts in Russian and then verifies the live
+    // switch to English. GitHub runners otherwise inherit different OS locales.
+    args: ['.', '--lang=ru'],
     env: {
       ...process.env,
       CURE_VOICER_E2E: '1',

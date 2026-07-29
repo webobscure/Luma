@@ -78,5 +78,5 @@ mac:
 publish:
   provider: github
   owner: webobscure
-  repo: cure-voicer
+  repo: curekey
   releaseType: release

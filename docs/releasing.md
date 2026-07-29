@@ -1,6 +1,6 @@
 # Publishing an application update
 
-Cure Voicer updates from the public `webobscure/cure-voicer` GitHub Releases
+Cure Voicer updates from the public `webobscure/curekey` GitHub Releases
 feed. A release is published atomically only after both signed platform jobs
 complete. The release contains the installers, checksums and electron-updater
 metadata (`latest-mac.yml`, `latest.yml` and blockmaps).

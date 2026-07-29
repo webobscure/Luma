@@ -90,7 +90,7 @@ The NSIS installation is the normal, auto-updatable edition. The portable EXE is
 intended for temporary testing and should be updated manually.
 
 Signed installed builds check the public
-[GitHub Releases page](https://github.com/webobscure/cure-voicer/releases) at
+[GitHub Releases page](https://github.com/webobscure/curekey/releases) at
 startup and every six hours. The update downloads in the background; when it is
 ready, choose **Restart and install** under **Settings → Clipboard & data**, or
 use **Install update…** in the tray menu. Development and unsigned local builds
