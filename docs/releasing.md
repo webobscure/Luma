@@ -1,9 +1,10 @@
 # Publishing an application update
 
 Cure Voicer updates from the public `webobscure/curekey` GitHub Releases
-feed. A release is published atomically only after both signed platform jobs
-complete. The release contains the installers, checksums and electron-updater
-metadata (`latest-mac.yml`, `latest.yml` and blockmaps).
+feed. A release is published atomically only after both platform jobs complete.
+Stable releases require signatures; explicitly marked beta releases are built
+unsigned for manual testing. Every release contains the installers, checksums
+and electron-updater metadata (`latest-mac.yml`, `latest.yml` and blockmaps).
 
 ## One-time repository configuration
 
@@ -48,8 +49,11 @@ manual test, open **Settings → Clipboard & data → Check for updates**.
 ## Unsigned beta for manual testing
 
 A prerelease version containing `-beta.` can be published without signing
-credentials. It includes both macOS and Windows artifacts but is deliberately
-excluded from the trusted automatic-update channel:
+credentials. The workflow explicitly disables certificate auto-discovery and
+notarization for this path, so an empty or partially configured signing secret
+cannot break or accidentally sign the beta. It includes both macOS and Windows
+artifacts but is deliberately excluded from the trusted automatic-update
+channel:
 
 ```bash
 npm version 0.1.1-beta.1

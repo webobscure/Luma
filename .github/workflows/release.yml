@@ -29,12 +29,6 @@ jobs:
     needs: verify-version
     runs-on: macos-15
     timeout-minutes: 60
-    env:
-      CSC_LINK: ${{ secrets.MACOS_CSC_LINK }}
-      CSC_KEY_PASSWORD: ${{ secrets.MACOS_CSC_KEY_PASSWORD }}
-      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -43,6 +37,12 @@ jobs:
           cache: npm
       - name: Require macOS signing and notarization credentials
         if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          CSC_LINK: ${{ secrets.MACOS_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MACOS_CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
           test -n "$CSC_LINK"
           test -n "$CSC_KEY_PASSWORD"
@@ -50,6 +50,10 @@ jobs:
           test -n "$APPLE_API_ISSUER"
           test -n "$APPLE_API_KEY_P8"
       - name: Prepare App Store Connect API key
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
           key_path="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
           printf '%s' "$APPLE_API_KEY_P8" > "$key_path"
@@ -58,15 +62,26 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run test:e2e
+      - name: Build unsigned macOS beta artifacts
+        if: ${{ contains(github.ref_name, '-') }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run pack:mac
       - name: Build signed, notarized macOS artifacts
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          CSC_LINK: ${{ secrets.MACOS_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MACOS_CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: npm run pack:mac
       - name: Verify Developer ID signature and Gatekeeper
-        if: env.CSC_LINK != ''
+        if: ${{ !contains(github.ref_name, '-') }}
         run: |
           codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Cure Voicer.app"
           spctl --assess --type execute --verbose=4 "release/mac-arm64/Cure Voicer.app"
       - name: Verify notarization
-        if: env.APPLE_API_KEY_P8 != ''
+        if: ${{ !contains(github.ref_name, '-') }}
         run: |
           xcrun stapler validate "release/mac-arm64/Cure Voicer.app"
       - name: Smoke-test packaged app
@@ -92,9 +107,6 @@ jobs:
     needs: verify-version
     runs-on: windows-latest
     timeout-minutes: 50
-    env:
-      CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
-      CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -103,6 +115,9 @@ jobs:
           cache: npm
       - name: Require Windows signing credentials
         if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
         shell: pwsh
         run: |
           if ([string]::IsNullOrWhiteSpace($env:CSC_LINK)) { throw 'WINDOWS_CSC_LINK is required' }
@@ -112,10 +127,19 @@ jobs:
       - name: Verify native runtimes
         run: node -e "require('sherpa-onnx-node'); require('uiohook-napi'); console.log('Windows native runtimes loaded')"
       - run: npm run test:e2e
+      - name: Build unsigned Windows beta artifacts
+        if: ${{ contains(github.ref_name, '-') }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run pack:win
       - name: Build signed Windows artifacts
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
         run: npm run pack:win
       - name: Verify Authenticode signatures
-        if: env.CSC_LINK != ''
+        if: ${{ !contains(github.ref_name, '-') }}
         shell: pwsh
         run: |
           $artifacts = Get-ChildItem -Path 'release/*-portable.exe', 'release/*-setup.exe'
