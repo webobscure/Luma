@@ -8,21 +8,21 @@
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="stylesheet" href="./overlay.css" />
-    <title>Cure Voicer</title>
+    <title>Curekey</title>
   </head>
   <body data-state="idle">
     <main class="voice-overlay" aria-live="polite">
-      <div class="orb-stage">
-        <div class="orb-aura"></div>
-        <div class="orb-aura aura-secondary"></div>
-        <div class="voice-orb">
-          <img
-            class="brand-logo"
-            alt=""
-            draggable="false"
-          />
-          <div class="logo-energy" aria-hidden="true"></div>
-          <div class="logo-sheen" aria-hidden="true"></div>
+      <div class="pill-stage">
+        <div class="voice-pill">
+          <button class="overlay-action cancel-action" type="button" aria-label="Отменить диктовку">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5" /></svg>
+          </button>
+          <div class="waveform" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <button class="overlay-action complete-action" type="button" aria-label="Завершить диктовку">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.5 10.2 3.4 3.4 7.6-8" /></svg>
+          </button>
         </div>
       </div>
       <div class="overlay-caption" id="overlayCaption">Listening</div>

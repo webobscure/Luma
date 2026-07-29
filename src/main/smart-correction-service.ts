@@ -136,7 +136,7 @@ export class SmartCorrectionService implements TranscriptCorrector, InstructionT
     if (this.worker?.pid) return this.worker
 
     const worker = utilityProcess.fork(this.workerPath, [], {
-      serviceName: 'Cure Voicer Smart Correction',
+      serviceName: 'Curekey Smart Correction',
       stdio: 'pipe'
     })
     this.worker = worker

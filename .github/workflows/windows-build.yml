@@ -54,7 +54,7 @@ jobs:
           New-Item -ItemType Directory -Path $profile -Force | Out-Null
           $env:CURE_VOICER_SMOKE_TEST = '1'
           $env:CURE_VOICER_SMOKE_USER_DATA = $profile
-          $process = Start-Process -FilePath 'release/win-unpacked/Cure Voicer.exe' -Wait -PassThru
+          $process = Start-Process -FilePath 'release/win-unpacked/Curekey.exe' -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Packaged smoke test failed: $($process.ExitCode)" }
 
       - name: Generate SHA-256 checksums

@@ -1,4 +1,4 @@
-# Cure Voicer rewrite plan
+# Curekey rewrite plan
 
 This document is the migration ledger. It must be updated after every stage.
 Existing working features remain in place until their replacement has passing
@@ -160,7 +160,7 @@ still requires the manual Punto matrix documented in `docs/testing.md`.
 Status: **completed on 2026-07-23**
 
 - [x] Add an explicit-focus React result editor; automatic insertion continues
-      without focusing Cure Voicer.
+      without focusing Curekey.
 - [x] Add original/transformed/manual versions and undo/redo history.
 - [x] Define `TextTransformation`, pipeline and transformation registry.
 - [x] Implement deterministic cleanup transforms and local Qwen adapter.
@@ -239,7 +239,7 @@ Status: **complete**
 
 SQLite is now the source of truth; the legacy JSON file is read only for a
 one-time, idempotent import and is not deleted. Clipboard history never polls the
-system clipboard: it records only explicit Cure Voicer copy results after opt-in,
+system clipboard: it records only explicit Curekey copy results after opt-in,
 applies retention on reads, and rejects credential/private-key/payment-card
 patterns and excluded applications. Templates support pinning, search and
 optional global insertion shortcuts.
@@ -400,7 +400,7 @@ Decision: keyboard-layout correction has its own application policy instead of
 reusing dictation insertion exclusions. Users can choose an all-applications
 denylist or an explicit allowlist, matching case-insensitively by application
 name, bundle ID or executable path. Existing profiles migrate to an empty
-denylist. Protected fields and Cure Voicer itself remain unconditionally blocked.
+denylist. Protected fields and Curekey itself remain unconditionally blocked.
 
 Reason: insertion policy and global keyboard observation are different security
 boundaries. Separate preferences make the behavior understandable and avoid an

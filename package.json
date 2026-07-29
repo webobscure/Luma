@@ -1,8 +1,8 @@
 {
   "name": "cure-voicer",
-  "version": "0.1.1-beta.7",
+  "version": "0.1.1-beta.8",
   "private": true,
-  "author": "Cure Voicer Contributors",
+  "author": "Curekey Contributors",
   "description": "Private, local-first desktop dictation for macOS and Windows.",
   "main": "out/main/index.js",
   "type": "module",

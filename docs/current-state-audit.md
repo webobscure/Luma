@@ -5,7 +5,7 @@ Audited revision: `7da70d6` (`main`)
 
 ## Executive summary
 
-Cure Voicer is a working local-first Electron prototype, not yet a maintainable
+Curekey is a working local-first Electron prototype, not yet a maintainable
 desktop platform. It has useful native speech-recognition adapters, a solid
 audio capture path and a secure baseline for BrowserWindow configuration, but
 application lifecycle, settings, shortcuts, dictation orchestration, history,
@@ -83,7 +83,7 @@ The `copyText` IPC endpoint also overwrites plain text directly.
   They can rewrite text or clipboard contents between `writeText` and paste.
 - Synthetic Cmd/Ctrl+V is observable by global keyboard hooks and target-app
   extensions, introducing another race.
-- The boolean `textInsertionInProgress` only suppresses Cure Voicer's hold-key
+- The boolean `textInsertionInProgress` only suppresses Curekey's hold-key
   hook; it does not serialize insertions or protect clipboard data.
 - Windows SendKeys is focus-sensitive and cannot inject into elevated apps from
   a non-elevated process.
@@ -93,7 +93,7 @@ The `copyText` IPC endpoint also overwrites plain text directly.
 Use a provider registry with keyboard/Unicode and accessibility providers before
 the clipboard provider. The clipboard provider must capture every advertised
 format, serialize operations, write an ownership fingerprint, wait for target
-consumption, detect third-party/user mutations and restore only when Cure Voicer
+consumption, detect third-party/user mutations and restore only when Curekey
 still owns the temporary clipboard value. Logs must contain operation IDs and
 phases, never clipboard or transcript content.
 

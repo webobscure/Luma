@@ -21,9 +21,28 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     await expect
       .poll(() => application.windows().some((candidate) => candidate.url().includes('/index.html')))
       .toBe(true)
+    await expect
+      .poll(() => application.windows().some((candidate) => candidate.url().includes('/overlay.html')))
+      .toBe(true)
     const page = application.windows().find((candidate) => candidate.url().includes('/index.html'))
+    const overlay = application.windows().find((candidate) => candidate.url().includes('/overlay.html'))
     if (!page) throw new Error('Settings window was not created')
-    await expect(page).toHaveTitle('Cure Voicer')
+    if (!overlay) throw new Error('Overlay window was not created')
+    await expect(page).toHaveTitle('Curekey')
+    await expect(overlay).toHaveTitle('Curekey')
+    await expect(overlay.locator('.cancel-action')).toHaveAttribute(
+      'aria-label',
+      'Отменить диктовку'
+    )
+    await expect(overlay.locator('.complete-action')).toHaveAttribute(
+      'aria-label',
+      'Завершить диктовку'
+    )
+    await expect.poll(() => overlay.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+      recordingActionType: typeof window.cureVoicerOverlay?.recordingAction
+    }))).toEqual({ width: 224, height: 64, recordingActionType: 'function' })
     await expect(page.locator('.sidebar-brand img')).toHaveAttribute(
       'src',
       /cure-voicer-keycap-c-logo-v3/
@@ -43,7 +62,7 @@ test('launches hardened settings UI and exposes only the typed preload surface',
 
     await expect(page.locator('#onboarding')).toBeVisible()
     await page.locator('#onboarding').getByRole('button', { name: 'Продолжить' }).click()
-    await expect(page.getByRole('heading', { name: 'Как вы будете использовать Cure Voicer?' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Как вы будете использовать Curekey?' })).toBeVisible()
     const keyboardOnly = page.locator('#onboarding').getByRole('radio', { name: /Только клавиатура/u })
     await keyboardOnly.click()
     await expect(keyboardOnly).toHaveAttribute('aria-checked', 'true')
@@ -201,7 +220,7 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     await page.locator('#onboarding').getByRole('button', { name: 'Continue' }).click()
     await page.locator('#onboarding').getByRole('button', { name: 'Continue' }).click()
     const settingsClosed = page.waitForEvent('close')
-    await page.locator('#onboarding').getByRole('button', { name: 'Start using Cure Voicer' }).click()
+    await page.locator('#onboarding').getByRole('button', { name: 'Start using Curekey' }).click()
     await settingsClosed
     await expect.poll(() => readOnboardingCompletion(userData)).toBe(true)
   } finally {

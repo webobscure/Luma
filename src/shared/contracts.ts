@@ -14,6 +14,7 @@ export const IPC = {
   beginOverlayDrag: 'overlay:begin-drag',
   endOverlayDrag: 'overlay:end-drag',
   showOverlayMenu: 'overlay:show-menu',
+  overlayRecordingAction: 'overlay:recording-action',
   overlayPreferencesChanged: 'overlay:preferences-changed',
   updatePreferences: 'settings:update-preferences',
   requestGlobalInputAccess: 'permissions:request-global-input',
@@ -134,6 +135,7 @@ export type HoldKey =
   | 'f12'
 
 export type RecordingCommand = 'toggle' | 'start' | 'stop'
+export type OverlayRecordingAction = 'cancel' | 'complete'
 
 export type PermissionSettingsKind = 'microphone' | 'accessibility'
 
@@ -351,6 +353,7 @@ export interface CureVoicerOverlayApi {
   beginOverlayDrag(): void
   endOverlayDrag(): void
   showOverlayMenu(): void
+  recordingAction(action: OverlayRecordingAction): void
   onOverlayState(callback: (state: RecordingState) => void): () => void
   onOverlayAudioLevel(callback: (level: number) => void): () => void
   onOverlayPreferencesChanged(callback: (preferences: AppPreferences) => void): () => void

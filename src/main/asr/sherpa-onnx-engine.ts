@@ -107,7 +107,7 @@ export class SherpaOnnxEngine implements AsrEngine {
     if (this.worker?.pid) return this.worker
 
     const worker = utilityProcess.fork(this.workerPath, [], {
-      serviceName: 'Cure Voicer Windows ASR',
+      serviceName: 'Curekey Windows ASR',
       stdio: 'pipe'
     })
     this.worker = worker

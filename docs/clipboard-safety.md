@@ -16,7 +16,7 @@ For one serialized transaction it:
 8. restores every prior format only if the temporary fingerprint is unchanged.
 
 If Punto Switcher, a clipboard manager, or the user changes the clipboard at
-either ownership check, Cure Voicer does not overwrite that newer content. A
+either ownership check, Curekey does not overwrite that newer content. A
 change before paste blocks the paste. A change after paste keeps the new
 clipboard and reports that restoration was skipped.
 

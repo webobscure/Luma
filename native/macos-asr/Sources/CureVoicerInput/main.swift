@@ -16,7 +16,7 @@ private enum InputError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .accessibilityPermissionMissing:
-            "Cure Voicer requires Accessibility permission"
+            "Curekey requires Accessibility permission"
         case .invalidArguments:
             "Expected an input command and base64 encoded UTF-8 text"
         case .invalidText:

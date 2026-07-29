@@ -2,7 +2,7 @@
 
 ## NVIDIA Parakeet TDT 0.6B V3
 
-Cure Voicer can download and use NVIDIA's `parakeet-tdt-0.6b-v3` speech
+Curekey can download and use NVIDIA's `parakeet-tdt-0.6b-v3` speech
 recognition model and the sherpa-onnx INT8 conversion maintained by the
 Next-gen Kaldi project.
 
@@ -23,7 +23,7 @@ License text: https://www.apache.org/licenses/LICENSE-2.0
 
 ## Qwen3.5-0.8B
 
-Cure Voicer can optionally download the GGUF conversion of Qwen3.5-0.8B for
+Curekey can optionally download the GGUF conversion of Qwen3.5-0.8B for
 local transcript correction.
 
 - Original model: https://huggingface.co/Qwen/Qwen3.5-0.8B

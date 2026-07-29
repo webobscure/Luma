@@ -29,7 +29,7 @@ export function mountReactFeatures(
   )
 
   if (!api) {
-    appContainer.textContent = 'Cure Voicer settings are available in the desktop application.'
+    appContainer.textContent = 'Curekey settings are available in the desktop application.'
     return
   }
 

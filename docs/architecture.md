@@ -2,7 +2,7 @@
 
 ## Direction
 
-Cure Voicer is migrating from a prototype with renderer-driven recording and a
+Curekey is migrating from a prototype with renderer-driven recording and a
 monolithic Electron main process to a domain-oriented desktop architecture. The
 migration is incremental: stable native speech providers remain in service while
 new modules take ownership of state, policy and platform capabilities.

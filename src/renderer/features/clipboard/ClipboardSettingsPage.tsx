@@ -51,7 +51,7 @@ export function ClipboardSettingsPage({ client }: { client: DesktopClient }): Re
     <div className="clipboard-feature">
       <div className="settings-group">
         <label className="setting-row"><span className="setting-copy"><strong>{tr('Сохранять историю диктовок', 'Save dictation history')}</strong><span>{tr('По умолчанию выключено', 'Off by default')}</span></span><input type="checkbox" checked={preferences.historyEnabled} onChange={(event) => void update({ historyEnabled: event.target.checked })} /></label>
-        <label className="setting-row"><span className="setting-copy"><strong>{tr('История буфера обмена', 'Clipboard history')}</strong><span>{tr('Нет фонового мониторинга; сохраняются только операции Cure Voicer', 'No background monitoring; only Cure Voicer operations are saved')}</span></span><input type="checkbox" checked={preferences.clipboardHistoryEnabled} onChange={(event) => void update({ clipboardHistoryEnabled: event.target.checked })} /></label>
+        <label className="setting-row"><span className="setting-copy"><strong>{tr('История буфера обмена', 'Clipboard history')}</strong><span>{tr('Нет фонового мониторинга; сохраняются только операции Curekey', 'No background monitoring; only Curekey operations are saved')}</span></span><input type="checkbox" checked={preferences.clipboardHistoryEnabled} onChange={(event) => void update({ clipboardHistoryEnabled: event.target.checked })} /></label>
         <label className="setting-row"><span className="setting-copy"><strong>{tr('Облачная обработка', 'Cloud processing')}</strong><span>{tr('Только для явно выбранных будущих провайдеров; сейчас внешние сервисы не подключены', 'Consent for explicitly selected future providers; no external service is currently connected')}</span></span><input type="checkbox" checked={preferences.cloudProcessingEnabled} onChange={(event) => void update({ cloudProcessingEnabled: event.target.checked })} /></label>
         <label className="setting-row"><span className="setting-copy"><strong>{tr('Автоматические обновления', 'Automatic updates')}</strong><span>{tr('Проверять GitHub Releases и загружать подписанные обновления', 'Check GitHub Releases and download signed updates')}</span></span><input type="checkbox" checked={preferences.automaticUpdatesEnabled} onChange={(event) => void update({ automaticUpdatesEnabled: event.target.checked })} /></label>
         <label className="setting-row"><span className="setting-copy"><strong>{tr('Срок хранения', 'Retention')}</strong><span>{tr('Старые записи удаляются автоматически', 'Old entries are removed automatically')}</span></span><select value={preferences.clipboardRetentionDays} onChange={(event) => void update({ clipboardRetentionDays: Number(event.target.value) })}>{[1, 7, 30, 90].map((days) => <option key={days} value={days}>{days} {tr('дн.', 'days')}</option>)}</select></label>
@@ -60,7 +60,7 @@ export function ClipboardSettingsPage({ client }: { client: DesktopClient }): Re
       </div>
       <section className="update-card" aria-label={tr('Обновления приложения', 'Application updates')}>
         <div className="update-card-copy">
-          <strong>{tr('Cure Voicer', 'Cure Voicer')} {updateStatus?.currentVersion ?? ''}</strong>
+          <strong>{tr('Curekey', 'Curekey')} {updateStatus?.currentVersion ?? ''}</strong>
           <span role="status">{updaterMessage}</span>
         </div>
         {updateStatus?.state === 'downloading' && (

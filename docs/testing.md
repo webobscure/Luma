@@ -18,7 +18,7 @@ may require desktop permissions in a sandboxed development environment.
 `test:macos-keyboard` opens a temporary unsaved TextEdit document and verifies
 native RU/EN word replacement plus the final input source without touching the
 clipboard. It requires macOS Accessibility permission and an installed app at
-`/Applications/Cure Voicer.app` (override with `CURE_VOICER_APP_PATH`).
+`/Applications/Curekey.app` (override with `CURE_VOICER_APP_PATH`).
 
 ## Current suites
 

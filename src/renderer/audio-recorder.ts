@@ -176,7 +176,7 @@ export function normalizeMicrophoneError(error: unknown, requestedSpecificDevice
     )
   }
   if (name === 'NotAllowedError' || name === 'SecurityError') {
-    return new Error('Нет доступа к микрофону. Разрешите его для Cure Voicer в системных настройках.')
+    return new Error('Нет доступа к микрофону. Разрешите его для Curekey в системных настройках.')
   }
   if (name === 'NotReadableError' || name === 'AbortError') {
     return new Error('Не удалось открыть микрофон. Проверьте, не занят ли он другим приложением.')

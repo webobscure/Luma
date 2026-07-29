@@ -1,6 +1,6 @@
 # Publishing an application update
 
-Cure Voicer updates from the public `webobscure/curekey` GitHub Releases
+Curekey updates from the public `webobscure/curekey` GitHub Releases
 feed. A release is published atomically only after both platform jobs complete.
 Stable releases require signatures; explicitly marked beta releases are built
 unsigned for manual testing. Every release contains the installers, checksums

@@ -4,8 +4,8 @@ import { applyPreferredTerms } from '../src/shared/vocabulary'
 describe('applyPreferredTerms', () => {
   it('restores the preferred spelling regardless of recognition casing', () => {
     expect(
-      applyPreferredTerms('запусти cure voicer через parakeet', ['Cure Voicer', 'Parakeet'])
-    ).toBe('запусти Cure Voicer через Parakeet')
+      applyPreferredTerms('запусти curekey через parakeet', ['Curekey', 'Parakeet'])
+    ).toBe('запусти Curekey через Parakeet')
   })
 
   it('treats punctuation in a term as literal text', () => {

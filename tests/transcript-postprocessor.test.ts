@@ -33,8 +33,8 @@ describe('postProcessTranscript', () => {
   })
 
   it('still applies terms from the personal vocabulary', () => {
-    expect(postProcessTranscript('запусти cure voicer', ['Cure Voicer'])).toBe(
-      'запусти Cure Voicer'
+    expect(postProcessTranscript('запусти curekey', ['Curekey'])).toBe(
+      'запусти Curekey'
     )
   })
 

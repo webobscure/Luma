@@ -9,7 +9,7 @@ Electron clipboard APIs or platform commands directly. It supplies text and an
 1. `keyboard` — native Unicode events, no clipboard.
 2. `accessibility` — focused-element accessibility API, no clipboard.
 3. `clipboard-safe` — transactional temporary clipboard plus paste shortcut.
-4. `internal-editor` — keeps the text inside Cure Voicer.
+4. `internal-editor` — keeps the text inside Curekey.
 
 `clipboard-only` is an explicit delivery mode and is not part of the automatic
 insertion fallback. The user can select every mode in settings. The default is

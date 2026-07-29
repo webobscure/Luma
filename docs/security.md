@@ -65,7 +65,7 @@ and fallback fact—not payload content.
 - WAV retention is off by default in the new settings schema.
 - Clipboard history is off by default and must never be enabled implicitly.
 - Enabling clipboard history does not enable clipboard polling. Only explicit
-  Cure Voicer copy operations may be recorded, after credential/private-key/card
+  Curekey copy operations may be recorded, after credential/private-key/card
   heuristics and sensitive-application checks.
 - Settings export excludes transcript history, clipboard history, audio, model
   data and future protected credential values.
@@ -91,7 +91,7 @@ and fallback fact—not payload content.
 - Capture and revalidate the target application.
 - Prefer direct platform input or accessibility.
 - Serialize clipboard transactions.
-- Restore clipboard only while Cure Voicer still owns the temporary value.
+- Restore clipboard only while Curekey still owns the temporary value.
 - Never overwrite a newer user/Punto/clipboard-manager mutation.
 - Fail to editor/copy with an actionable diagnostic when privilege boundaries or
   target restrictions prevent insertion.

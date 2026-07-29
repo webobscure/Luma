@@ -4,15 +4,15 @@ import type {
   OverlayMotion,
   RecordingState
 } from '../shared/contracts'
-import brandLogoUrl from '../../assets/branding/cure-voicer-keycap-c-logo-v3.png'
 import { resolveLocale, type ResolvedLocale } from './app/i18n/i18n-store'
 
 const caption = document.getElementById('overlayCaption')
 const api = window.cureVoicerOverlay as CureVoicerOverlayApi | undefined
 const rootStyle = document.documentElement.style
-const stage = document.querySelector<HTMLElement>('.orb-stage')
-const brandLogo = document.querySelector<HTMLImageElement>('.brand-logo')
-const logoEnergy = document.querySelector<HTMLElement>('.logo-energy')
+const stage = document.querySelector<HTMLElement>('.pill-stage')
+const waveformBars = Array.from(document.querySelectorAll<HTMLElement>('.waveform i'))
+const cancelAction = document.querySelector<HTMLButtonElement>('.cancel-action')
+const completeAction = document.querySelector<HTMLButtonElement>('.complete-action')
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let targetLevel = 0
@@ -24,8 +24,6 @@ let previousFrame = performance.now()
 let isDragging = false
 let overlayMotion: OverlayMotion = 'balanced'
 let locale: ResolvedLocale = resolveLocale('system', navigator.language)
-
-if (brandLogo) brandLogo.src = brandLogoUrl
 
 const stateLabels: Record<ResolvedLocale, Record<RecordingState, string>> = {
   ru: { idle: 'Готово', starting: 'Подключаюсь…', recording: 'Слушаю', transcribing: 'Распознаю…', error: 'Ошибка' },
@@ -64,36 +62,26 @@ function render(timestamp: number): void {
   const activeMotion = baseMotion * motionFactor
   phase += deltaSeconds * (1.35 + activeMotion * 5.2 + transient * 3.4)
 
-  const breath = Math.sin(timestamp * 0.0017) * 0.5 + 0.5
-  const horizontal = Math.sin(phase * 0.73) * (0.35 + activeMotion * 1.35)
-  const vertical = Math.cos(phase * 0.91) * (0.25 + activeMotion * 0.8)
-  const squash =
-    Math.sin(phase * 1.8) * (0.004 + activeMotion * 0.009) + transient * 0.012
-
   rootStyle.setProperty('--voice-level', fastLevel.toFixed(3))
   rootStyle.setProperty('--voice-transient', transient.toFixed(3))
-  rootStyle.setProperty('--orb-x', `${horizontal.toFixed(2)}px`)
-  rootStyle.setProperty('--orb-y', `${vertical.toFixed(2)}px`)
-  rootStyle.setProperty('--orb-rotate', `${(Math.sin(phase * 0.47) * (1.2 + activeMotion * 3)).toFixed(2)}deg`)
-  rootStyle.setProperty('--orb-scale-x', (1 + fastLevel * 0.025 + squash).toFixed(3))
-  rootStyle.setProperty('--orb-scale-y', (1 + fastLevel * 0.025 - squash * 0.72).toFixed(3))
-  rootStyle.setProperty('--breath', breath.toFixed(3))
-  rootStyle.setProperty('--aura-duration', `${(5.4 - fastLevel * 2.6).toFixed(2)}s`)
-  rootStyle.setProperty(
-    '--aura-secondary-duration',
-    `${(3.8 - fastLevel * 1.5).toFixed(2)}s`
-  )
 
-  if (brandLogo) {
-    const logoX = Math.sin(phase * 0.84) * activeMotion * 0.9
-    const logoY = Math.cos(phase * 0.72) * activeMotion * 0.65
-    const logoScale = 1 + fastLevel * 0.035 + transient * 0.012 + breath * 0.003
-    brandLogo.style.transform = `translate(${logoX.toFixed(2)}px, ${logoY.toFixed(2)}px) scale(${logoScale.toFixed(3)})`
-    brandLogo.style.filter = `brightness(${(0.94 + fastLevel * 0.14).toFixed(3)}) saturate(${(1 + fastLevel * 0.16).toFixed(3)})`
-  }
-
-  if (logoEnergy) {
-    logoEnergy.style.transform = `rotate(${(phase * 7).toFixed(2)}deg) scale(${(0.94 + fastLevel * 0.16 + transient * 0.05).toFixed(3)})`
+  if (currentState === 'recording') {
+    waveformBars.forEach((bar, index) => {
+      const wave = Math.sin(phase * 1.7 + index * 0.82) * 0.5 + 0.5
+      const centerWeight = 1 -
+        Math.abs(index - (waveformBars.length - 1) / 2) / waveformBars.length
+      const scale = 0.2 +
+        fastLevel * (0.38 + wave * 0.56) * centerWeight +
+        transient * 0.2
+      bar.style.transform = `scaleY(${Math.min(1.15, scale).toFixed(3)})`
+      bar.style.opacity = (0.62 + fastLevel * 0.34 + wave * 0.04).toFixed(3)
+    })
+  } else if (currentState === 'idle' || currentState === 'error') {
+    waveformBars.forEach((bar, index) => {
+      const breath = Math.sin(timestamp * 0.002 + index * 0.55) * 0.5 + 0.5
+      bar.style.transform = `scaleY(${(0.18 + breath * 0.14).toFixed(3)})`
+      bar.style.opacity = currentState === 'error' ? '0.9' : '0.62'
+    })
   }
 
   requestAnimationFrame(render)
@@ -155,6 +143,22 @@ stage?.addEventListener('contextmenu', (event) => {
   event.preventDefault()
   finishDrag()
   api.showOverlayMenu()
+})
+
+for (const action of [cancelAction, completeAction]) {
+  action?.addEventListener('pointerdown', (event) => event.stopPropagation())
+}
+
+cancelAction?.addEventListener('click', (event) => {
+  event.stopPropagation()
+  api?.recordingAction('cancel')
+})
+
+completeAction?.addEventListener('click', (event) => {
+  event.stopPropagation()
+  if (currentState === 'starting' || currentState === 'recording') {
+    api?.recordingAction('complete')
+  }
 })
 window.addEventListener('blur', () => finishDrag())
 

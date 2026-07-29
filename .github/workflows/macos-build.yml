@@ -53,19 +53,19 @@ jobs:
       - name: Verify Developer ID signature
         if: env.CSC_LINK != ''
         run: |
-          codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Cure Voicer.app"
-          spctl --assess --type execute --verbose=4 "release/mac-arm64/Cure Voicer.app"
+          codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Curekey.app"
+          spctl --assess --type execute --verbose=4 "release/mac-arm64/Curekey.app"
 
       - name: Verify stapled notarization ticket
         if: env.APPLE_API_KEY_P8 != ''
-        run: xcrun stapler validate "release/mac-arm64/Cure Voicer.app"
+        run: xcrun stapler validate "release/mac-arm64/Curekey.app"
 
       - name: Smoke-test packaged macOS app
         run: |
           profile="$RUNNER_TEMP/cure-voicer-packaged-smoke"
           mkdir -p "$profile"
           CURE_VOICER_SMOKE_TEST=1 CURE_VOICER_SMOKE_USER_DATA="$profile" \
-            "release/mac-arm64/Cure Voicer.app/Contents/MacOS/Cure Voicer"
+            "release/mac-arm64/Curekey.app/Contents/MacOS/Curekey"
 
       - name: Generate SHA-256 checksums
         run: shasum -a 256 release/*.dmg release/*.zip > release/SHA256SUMS-macos.txt

@@ -78,18 +78,18 @@ jobs:
       - name: Verify Developer ID signature and Gatekeeper
         if: ${{ !contains(github.ref_name, '-') }}
         run: |
-          codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Cure Voicer.app"
-          spctl --assess --type execute --verbose=4 "release/mac-arm64/Cure Voicer.app"
+          codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Curekey.app"
+          spctl --assess --type execute --verbose=4 "release/mac-arm64/Curekey.app"
       - name: Verify notarization
         if: ${{ !contains(github.ref_name, '-') }}
         run: |
-          xcrun stapler validate "release/mac-arm64/Cure Voicer.app"
+          xcrun stapler validate "release/mac-arm64/Curekey.app"
       - name: Smoke-test packaged app
         run: |
           profile="$RUNNER_TEMP/cure-voicer-packaged-smoke"
           mkdir -p "$profile"
           CURE_VOICER_SMOKE_TEST=1 CURE_VOICER_SMOKE_USER_DATA="$profile" \
-            "release/mac-arm64/Cure Voicer.app/Contents/MacOS/Cure Voicer"
+            "release/mac-arm64/Curekey.app/Contents/MacOS/Curekey"
       - name: Generate checksums
         run: shasum -a 256 release/*.dmg release/*.zip release/*.blockmap release/latest-mac.yml > release/SHA256SUMS-macos.txt
       - uses: actions/upload-artifact@v6
@@ -156,7 +156,7 @@ jobs:
           New-Item -ItemType Directory -Path $profile -Force | Out-Null
           $env:CURE_VOICER_SMOKE_TEST = '1'
           $env:CURE_VOICER_SMOKE_USER_DATA = $profile
-          $process = Start-Process -FilePath 'release/win-unpacked/Cure Voicer.exe' -Wait -PassThru
+          $process = Start-Process -FilePath 'release/win-unpacked/Curekey.exe' -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Packaged smoke test failed: $($process.ExitCode)" }
       - name: Generate checksums
         shell: pwsh
@@ -206,5 +206,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release/* \
             --verify-tag \
             --generate-notes \
-            --title "Cure Voicer $GITHUB_REF_NAME" \
+            --title "Curekey $GITHUB_REF_NAME" \
             "${flags[@]}"

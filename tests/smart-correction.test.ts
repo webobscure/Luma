@@ -11,11 +11,11 @@ describe('buildCorrectionPrompt', () => {
   it('includes recent context and preferred developer spellings', () => {
     const prompt = buildCorrectionPrompt('создай аборт контроллер', {
       previousText: 'Мы работаем с fetch API.',
-      preferredTerms: ['AbortController', 'Cure Voicer']
+      preferredTerms: ['AbortController', 'Curekey']
     })
 
     expect(prompt).toContain('Мы работаем с fetch API.')
-    expect(prompt).toContain('AbortController, Cure Voicer')
+    expect(prompt).toContain('AbortController, Curekey')
     expect(prompt).toContain('создай аборт контроллер')
   })
 })

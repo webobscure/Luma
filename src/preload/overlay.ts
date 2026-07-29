@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   AppPreferences,
   CureVoicerOverlayApi,
+  OverlayRecordingAction,
   RecordingState
 } from '../shared/contracts'
 
@@ -10,6 +11,7 @@ const IPC = {
   beginOverlayDrag: 'overlay:begin-drag',
   endOverlayDrag: 'overlay:end-drag',
   showOverlayMenu: 'overlay:show-menu',
+  overlayRecordingAction: 'overlay:recording-action',
   overlayState: 'overlay:state',
   overlayAudioLevel: 'overlay:audio-level',
   overlayPreferencesChanged: 'overlay:preferences-changed'
@@ -20,6 +22,8 @@ const api: CureVoicerOverlayApi = {
   beginOverlayDrag: () => ipcRenderer.send(IPC.beginOverlayDrag),
   endOverlayDrag: () => ipcRenderer.send(IPC.endOverlayDrag),
   showOverlayMenu: () => ipcRenderer.send(IPC.showOverlayMenu),
+  recordingAction: (action: OverlayRecordingAction) =>
+    ipcRenderer.send(IPC.overlayRecordingAction, action),
   onOverlayState: (callback: (state: RecordingState) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: RecordingState): void =>
       callback(state)

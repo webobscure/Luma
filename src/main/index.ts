@@ -31,6 +31,7 @@ import type {
   OverlayMotion,
   OverlayPlacement,
   OverlayPlacementMode,
+  OverlayRecordingAction,
   PcmRecordingPayload,
   RecordingState
 } from '../shared/contracts'
@@ -349,8 +350,8 @@ function createWindow(): BrowserWindow {
 
 function createOverlayWindow(): BrowserWindow {
   const window = new BrowserWindow({
-    width: 164,
-    height: 132,
+    width: 224,
+    height: 64,
     show: false,
     frame: false,
     transparent: true,
@@ -429,11 +430,11 @@ function createTray(): Tray {
       )
     )
 
-  if (icon.isEmpty()) throw new Error('Could not create Cure Voicer tray icon')
+  if (icon.isEmpty()) throw new Error('Could not create Curekey tray icon')
   if (process.platform === 'darwin') icon.setTemplateImage(true)
 
   const appTray = new Tray(icon)
-  appTray.setToolTip('Cure Voicer')
+  appTray.setToolTip('Curekey')
   appTray.on('click', () => {
     if (trayMenu) appTray.popUpContextMenu(trayMenu)
   })
@@ -867,7 +868,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.exportSettings, async (event) => {
     assertSettingsSender(event)
     const options: Electron.SaveDialogOptions = {
-      title: 'Экспорт настроек Cure Voicer',
+      title: 'Экспорт настроек Curekey',
       defaultPath: 'cure-voicer-settings.json',
       filters: [{ name: 'JSON', extensions: ['json'] }]
     }
@@ -889,7 +890,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.importSettings, async (event) => {
     assertSettingsSender(event)
     const options: Electron.OpenDialogOptions = {
-      title: 'Импорт настроек Cure Voicer',
+      title: 'Импорт настроек Curekey',
       properties: ['openFile'],
       filters: [{ name: 'JSON', extensions: ['json'] }]
     }
@@ -900,7 +901,7 @@ function registerIpc(): void {
     if (result.canceled || !filePath) return null
     const imported = JSON.parse(await readFile(filePath, 'utf8')) as unknown
     if (!imported || typeof imported !== 'object' || !('preferences' in imported)) {
-      throw new Error('Invalid Cure Voicer settings file')
+      throw new Error('Invalid Curekey settings file')
     }
     preferences = await applyPreferencePatch(
       legacyPreferencesPatchSchema.parse(imported.preferences)
@@ -982,6 +983,24 @@ function registerIpc(): void {
     assertOverlaySender(event)
     showOverlayContextMenu()
   })
+
+  ipcMain.on(IPC.overlayRecordingAction, (event, action: unknown) => {
+    assertOverlaySender(event)
+    if (action !== 'cancel' && action !== 'complete') {
+      throw new Error('Invalid overlay recording action')
+    }
+    handleOverlayRecordingAction(action)
+  })
+}
+
+function handleOverlayRecordingAction(action: OverlayRecordingAction): void {
+  if (action === 'cancel') {
+    cancelActiveDictation('overlay-cancel')
+    return
+  }
+  if (currentState === 'starting' || currentState === 'recording') {
+    sendRecordingCommand('stop')
+  }
 }
 
 function assertTrustedSender(event: IpcMainInvokeEvent | IpcMainEvent): void {
@@ -1830,7 +1849,7 @@ function showOverlayContextMenu(): void {
     },
     { type: 'separator' },
     {
-      label: 'Выйти из Cure Voicer',
+      label: 'Выйти из Curekey',
       click: quitApplication
     }
   ])
@@ -1847,9 +1866,9 @@ function positionOverlay(targetWindow = overlayWindow): void {
       : screen.getCursorScreenPoint()
   const display = screen.getDisplayNearestPoint(referencePoint)
   const bounds = targetWindow.getBounds()
-  const margin = 24
+  const margin = 16
   const defaultY = Math.round(
-    display.workArea.y + display.workArea.height - bounds.height - 20
+    display.workArea.y + display.workArea.height - bounds.height - 2
   )
 
   let x: number
@@ -2471,7 +2490,7 @@ async function confirmAndInstallUpdate(): Promise<void> {
     defaultId: 1,
     cancelId: 0,
     noLink: true,
-    title: 'Обновление Cure Voicer',
+    title: 'Обновление Curekey',
     message: status.availableVersion
       ? `Версия ${status.availableVersion} готова к установке.`
       : 'Обновление готово к установке.',
@@ -2627,7 +2646,7 @@ registerApplicationLifecycle({
     if (e2eTestMode) app.quit()
   },
   fatal: (error) => {
-    console.error('Cure Voicer failed to start', error)
+    console.error('Curekey failed to start', error)
     isQuitting = true
     app.exit(1)
   }

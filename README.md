@@ -1,4 +1,4 @@
-# Cure Voicer
+# Curekey
 
 Local-first desktop dictation for macOS and Windows.
 
@@ -80,7 +80,7 @@ npm run pack:mac
 open release
 ```
 
-Open the newly built `Cure-Voicer-<version>-macos-arm64.dmg`, drag **Cure
+Open the newly built `Curekey-<version>-macos-arm64.dmg`, drag **Cure
 Voicer** into **Applications**, launch it from Applications, and
 complete the microphone and Accessibility prompts. Do not run the unpacked app
 from the repository for everyday use: macOS permissions and update identity are
@@ -106,7 +106,7 @@ npm run pack:mac
 ```
 
 The artifacts are written to `release/` as
-`Cure-Voicer-<version>-macos-arm64.dmg` and `.zip`. This command rebuilds the
+`Curekey-<version>-macos-arm64.dmg` and `.zip`. This command rebuilds the
 app icon, tray icons, both Swift helpers and the Electron production bundle.
 An unsigned local build is suitable for testing on the same Mac; distribution
 without Gatekeeper warnings requires the Developer ID and notarization
@@ -148,7 +148,7 @@ keep only the current physical-key sequence in memory, do not log it, and skip
 fields that the platform reports as protected.
 
 On macOS, global hotkeys and external insertion require **System Settings →
-Privacy & Security → Accessibility** access for Cure Voicer. Direct insertion
+Privacy & Security → Accessibility** access for Curekey. Direct insertion
 uses a signed Swift helper and does not depend on the current keyboard layout.
 The layout-switch action directly selects the other Russian/English input
 source and can be assigned its own chord under **Keyboard shortcuts**.
@@ -170,7 +170,7 @@ available under **Settings → Dictation**; a manually dragged position is saved
 and restored on the next launch.
 
 Right-click the orb to open its context menu. From there you can open settings,
-hide the orb until the next dictation hotkey, or quit Cure Voicer.
+hide the orb until the next dictation hotkey, or quit Curekey.
 
 ## Architecture
 

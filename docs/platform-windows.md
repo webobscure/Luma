@@ -11,7 +11,7 @@ PowerShell; dictated text is passed as base64 data.
 The foreground window PID, process name, executable path, window title and token
 elevation are captured through `GetForegroundWindow`/`GetWindowThreadProcessId`
 and token inspection. A normal process cannot inject
-input into a higher-integrity target because of UIPI. Cure Voicer does not ask
+input into a higher-integrity target because of UIPI. Curekey does not ask
 for elevation; that provider fails and the policy falls back to a safe mode.
 
 Keyboard mode resolves the foreground thread layout with `GetKeyboardLayout`,
