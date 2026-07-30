@@ -14,3 +14,4 @@ native/macos-asr/.build/
 .env
 .env.*
 !.env.example
+.omc
