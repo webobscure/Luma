@@ -1,0 +1,7 @@
+{
+  "tool_name": "Read",
+  "tool_input_preview": "{\"file_path\":\"/Users/atfamily/Work/Node projects/cure-voicer/src/modules/insertion/providers/clipboard-safe-provider.ts\"}",
+  "error": "File does not exist. Note: your current working directory is /Users/atfamily/Work/Node projects/cure-voicer.",
+  "timestamp": "2026-07-30T14:17:55.264Z",
+  "retry_count": 3
+}

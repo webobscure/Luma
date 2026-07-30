@@ -22,7 +22,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { uIOhook, UiohookKey, type UiohookKeyboardEvent } from 'uiohook-napi'
+import { UiohookKey, type UiohookKeyboardEvent } from 'uiohook-napi'
 import type {
   AppInfo,
   AppPreferences,
@@ -56,6 +56,7 @@ import {
   pcmRecordingPayloadSchema,
   permissionSettingsKindSchema,
   recordingStateSchema,
+  requestGlobalInputAccessSchema,
   vocabularyTermSchema
 } from '../shared/validation/legacy-ipc'
 import { LocalDatabase } from './storage/local-database'
@@ -93,6 +94,9 @@ import {
 } from '../shared/shortcut-defaults'
 import { MacGlobalInputMonitor } from './services/macos-global-input-monitor'
 import { resolveMacInputBinary } from './services/platform-text-input'
+import { AccessibilityPermissionService } from './services/accessibility-permission-service'
+import { GlobalKeyboardHookController } from './services/global-keyboard-hook'
+import { ProtectedStorageManager } from './security/protected-storage-manager'
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
 const smokeTestMode = process.env.CURE_VOICER_SMOKE_TEST === '1'
@@ -111,6 +115,7 @@ const releasesPageUrl = 'https://github.com/webobscure/curekey/releases'
 const defaultHoldKey: HoldKey =
   process.platform === 'darwin' ? 'right-option' : 'right-control'
 const MANUAL_MODIFIER_HOLD_DELAY_MS = 220
+const startupBeganAt = Date.now()
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 // Dictation starts from a global key while the settings window is hidden, so
 // Chromium must allow the recorder's AudioContext without a renderer click.
@@ -147,11 +152,22 @@ const keyboardLayoutCorrection = new KeyboardLayoutCorrectionService(
       'Keyboard layout correction failed',
       failure
     )
+  },
+  (reason) => {
+    // Silence here used to be indistinguishable from a dead keyboard hook.
+    console.info('Keyboard layout correction skipped', { reason })
   }
 )
 const macGlobalInputMonitor = process.platform === 'darwin'
   ? new MacGlobalInputMonitor(resolveMacInputBinary())
   : null
+const globalKeyboardHook = new GlobalKeyboardHookController(
+  macGlobalInputMonitor,
+  resolveMacInputBinary()
+)
+const accessibilityPermission = new AccessibilityPermissionService({
+  isTrusted: (prompt) => systemPreferences.isTrustedAccessibilityClient(prompt)
+})
 
 let mainWindow: BrowserWindow | null = null
 let overlayWindow: BrowserWindow | null = null
@@ -196,6 +212,7 @@ let templates: TextTemplate[] = []
 let clipboardHistory: ClipboardHistoryItem[] = []
 let localDatabase: LocalDatabase | null = null
 let secretVault: SecretVault | null = null
+let protectedStorageManager: ProtectedStorageManager | null = null
 const updateService = new SignedUpdateService(
   electronUpdater.autoUpdater,
   async () => app.isPackaged && isCurrentApplicationSigned(),
@@ -214,13 +231,11 @@ let activeRecordingAbortController: AbortController | null = null
 const activeApplicationByOperation = new Map<string, Awaited<ReturnType<typeof activeApplications.getActiveApplication>>>()
 let latestEditorInput: InternalEditorDocumentInput | null = null
 let overlayHiddenUntilRecording = false
-let keyboardHookRunning = false
+let keyboardHookFailure: string | null = null
 let holdKeyPressed = false
 let activeHoldKeyCode: number = UiohookKey.CtrlRight
 let hotkeyCaptureActive = false
 let hotkeyCaptureSafetyTimer: ReturnType<typeof setTimeout> | null = null
-let accessibilityPermissionPollTimer: ReturnType<typeof setInterval> | null = null
-let accessibilityPermissionPrompted = false
 let shortcutConflicts: string[] = []
 let modifierLayoutShortcutLatched = false
 let keyboardLayoutShortcutSuspended = false
@@ -753,17 +768,23 @@ function registerIpc(): void {
     }
   )
 
-  ipcMain.handle(IPC.requestGlobalInputAccess, (event) => {
+  ipcMain.handle(IPC.requestGlobalInputAccess, (event, options?: unknown) => {
     assertSettingsSender(event)
     if (process.platform !== 'darwin') return true
-    systemPreferences.isTrustedAccessibilityClient(true)
-    const available = isGlobalInputAvailable()
-    if (available && preferences.onboardingCompleted && !hotkeyCaptureActive) {
-      configureRecordingActivation(preferences)
-    } else if (!available) {
-      monitorAccessibilityPermission()
+    const validated = requestGlobalInputAccessSchema.parse(options)
+    // A plain status refresh must never prompt: the renderer calls this on
+    // every window focus. Only an explicit user action passes `prompt`.
+    const granted = validated?.prompt
+      ? accessibilityPermission.requestPromptOnce()
+      : accessibilityPermission.isGranted()
+    if (granted) {
+      if (preferences.onboardingCompleted && !hotkeyCaptureActive) {
+        configureRecordingActivation(preferences)
+      }
+    } else {
+      watchAccessibilityPermission()
     }
-    return available
+    return granted
   })
 
   ipcMain.handle(IPC.openSystemSettings, async (event, kind: unknown) => {
@@ -1240,7 +1261,14 @@ function sendRecordingCommand(command: 'toggle' | 'start' | 'stop'): void {
   }
 
   if (!mainWindow || mainWindow.isDestroyed()) return
-  mainWindow.webContents.send(IPC.recordingCommand, command)
+  const deliver = (): void => {
+    mainWindow?.webContents.send(IPC.recordingCommand, command)
+  }
+  if (mainWindow.webContents.isLoadingMainFrame()) {
+    mainWindow.webContents.once('did-finish-load', deliver)
+    return
+  }
+  deliver()
 }
 
 function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
@@ -1316,47 +1344,45 @@ function configureRecordingActivation(nextPreferences: AppPreferences): void {
   ) || modifierLayoutShortcut !== null || manualCorrectionModifier !== null
 
   if (needsKeyboardHook) {
-    if (
-      process.platform === 'darwin' &&
-      !systemPreferences.isTrustedAccessibilityClient(false)
-    ) {
-      console.warn(
+    if (process.platform === 'darwin' && !accessibilityPermission.isGranted()) {
+      // Do not prompt here. Startup reaches this branch even when permission is
+      // granted, because macOS answers the first trust check late.
+      console.info(
         'Global keyboard features are waiting for macOS Accessibility permission'
       )
-      requestAndMonitorAccessibilityPermission()
+      watchAccessibilityPermission()
       registerSecondaryShortcuts(nextPreferences)
       return
     }
     stopAccessibilityPermissionMonitor()
     if (dictationEnabled) activeHoldKeyCode = holdKeyCode(nextPreferences.holdKey)
-    if (macGlobalInputMonitor) {
-      macGlobalInputMonitor.start({
+    void globalKeyboardHook.start(
+      {
         keyDown: handleGlobalKeyDown,
         keyUp: handleGlobalKeyUp,
         mouseUp: handleGlobalMouseUp,
-        ready: () => {
-          console.info('Native macOS keyboard monitor started', {
+        ready: (backend) => {
+          keyboardHookFailure = null
+          console.info('Global keyboard hook started', {
+            backend,
             dictationEnabled,
             keyboardCorrectionEnabled
           })
+          if (keyboardCorrectionEnabled) keyboardLayoutCorrection.prepare()
         },
         failure: (error) => {
-          keyboardHookRunning = false
-          console.warn('Native macOS keyboard monitor stopped', error.name)
+          // Reaching this point means the trust check already passed, so a
+          // retry would fail the same way. Record it for diagnostics and the
+          // settings UI instead of looping.
+          keyboardHookFailure = error.name
+          console.warn(
+            'Global keyboard hook could not be started; shortcuts that need it are inactive',
+            error.name
+          )
         }
-      })
-    } else {
-      uIOhook.on('keydown', handleGlobalKeyDown)
-      uIOhook.on('keyup', handleGlobalKeyUp)
-      if (keyboardCorrectionEnabled) uIOhook.on('mouseup', handleGlobalMouseUp)
-      uIOhook.start()
-    }
-    keyboardHookRunning = true
-    console.info('Global keyboard monitoring requested', {
-      dictationEnabled,
-      keyboardCorrectionEnabled
-    })
-    if (keyboardCorrectionEnabled) keyboardLayoutCorrection.prepare()
+      },
+      { observeMouseUp: keyboardCorrectionEnabled }
+    )
   }
 
   if (!needsKeyboardHook) stopAccessibilityPermissionMonitor()
@@ -1421,11 +1447,19 @@ function registerSecondaryShortcuts(nextPreferences: AppPreferences): void {
 
 function requestKeyboardLayoutSwitch(): void {
   void switchKeyboardLayoutFromShortcut().catch((error) => {
-    console.warn(
-      'Could not switch the keyboard layout',
-      error instanceof Error ? error.name : 'UnknownError'
-    )
+    console.warn('Could not switch the keyboard layout', describeInputHelperFailure(error))
   })
+}
+
+/**
+ * Names the failure and, for a helper protocol error, its typed code. The code
+ * distinguishes a missing permission from an unavailable input source, which
+ * otherwise look identical in a user-supplied log. No text content is included.
+ */
+function describeInputHelperFailure(error: unknown): string {
+  if (!(error instanceof Error)) return 'UnknownError'
+  const code = Reflect.get(error, 'code')
+  return typeof code === 'string' ? `${error.name}(${code})` : error.name
 }
 
 async function switchKeyboardLayoutFromShortcut(): Promise<void> {
@@ -1604,49 +1638,36 @@ function setHotkeyCapture(active: boolean): void {
 }
 
 function isGlobalInputAvailable(): boolean {
-  return (
-    process.platform !== 'darwin' ||
-    systemPreferences.isTrustedAccessibilityClient(false)
+  return process.platform !== 'darwin' || accessibilityPermission.isGranted()
+}
+
+/**
+ * Observes the permission without prompting. `AXIsProcessTrusted` reports a
+ * false negative for a short while after launch even when the user already
+ * granted access, so startup must wait for this watch instead of showing the
+ * system dialog on the first negative answer.
+ */
+function watchAccessibilityPermission(): void {
+  if (process.platform !== 'darwin') return
+  accessibilityPermission.startWatching(
+    () => {
+      console.info('macOS Accessibility permission detected; starting global keyboard hook')
+      try {
+        configureRecordingActivation(preferences)
+      } catch (error) {
+        console.warn('Could not start global keyboard hook after permission grant', error)
+      }
+    },
+    () =>
+      !applicationResourcesDisposed &&
+      preferences.onboardingCompleted &&
+      !hotkeyCaptureActive &&
+      requiresKeyboardHook(preferences)
   )
 }
 
-function requestAndMonitorAccessibilityPermission(): void {
-  if (process.platform !== 'darwin') return
-  if (!accessibilityPermissionPrompted) {
-    accessibilityPermissionPrompted = true
-    systemPreferences.isTrustedAccessibilityClient(true)
-  }
-  monitorAccessibilityPermission()
-}
-
-function monitorAccessibilityPermission(): void {
-  if (process.platform !== 'darwin' || accessibilityPermissionPollTimer) return
-  accessibilityPermissionPollTimer = setInterval(() => {
-    if (applicationResourcesDisposed) {
-      stopAccessibilityPermissionMonitor()
-      return
-    }
-    if (!preferences.onboardingCompleted || hotkeyCaptureActive) return
-    if (!requiresKeyboardHook(preferences)) {
-      stopAccessibilityPermissionMonitor()
-      return
-    }
-    if (!systemPreferences.isTrustedAccessibilityClient(false)) return
-
-    console.info('macOS Accessibility permission granted; starting global keyboard hook')
-    stopAccessibilityPermissionMonitor()
-    try {
-      configureRecordingActivation(preferences)
-    } catch (error) {
-      console.warn('Could not start global keyboard hook after permission grant', error)
-    }
-  }, 1_000)
-}
-
 function stopAccessibilityPermissionMonitor(): void {
-  if (!accessibilityPermissionPollTimer) return
-  clearInterval(accessibilityPermissionPollTimer)
-  accessibilityPermissionPollTimer = null
+  accessibilityPermission.stopWatching()
 }
 
 function requiresKeyboardHook(nextPreferences: AppPreferences): boolean {
@@ -1666,16 +1687,7 @@ function stopKeyboardHook(): void {
   modifierGestureState.reset()
   resetManualCorrectionModifierState()
   keyboardLayoutCorrection.reset()
-  if (macGlobalInputMonitor) {
-    macGlobalInputMonitor.stop()
-  } else {
-    uIOhook.removeListener('keydown', handleGlobalKeyDown)
-    uIOhook.removeListener('keyup', handleGlobalKeyUp)
-    uIOhook.removeListener('mouseup', handleGlobalMouseUp)
-  }
-  if (!keyboardHookRunning) return
-  if (!macGlobalInputMonitor) uIOhook.stop()
-  keyboardHookRunning = false
+  globalKeyboardHook.stop()
 }
 
 function handleManualCorrectionModifierKeyDown(event: UiohookKeyboardEvent): boolean {
@@ -2407,7 +2419,12 @@ async function createDiagnosticReport(): Promise<import('../shared/contracts').D
     platform: process.platform,
     architecture: process.arch,
     osRelease: os.release(),
-    permissions: { microphone, globalInput: isGlobalInputAvailable() },
+    permissions: {
+      microphone,
+      globalInput: isGlobalInputAvailable(),
+      globalInputBackend: globalKeyboardHook.activeBackend,
+      ...(keyboardHookFailure ? { globalInputFailure: keyboardHookFailure } : {})
+    },
     shortcuts: {
       configured: Object.keys(preferences.shortcutBindings).length,
       conflicts: [...shortcutConflicts]
@@ -2555,7 +2572,7 @@ function disposeApplicationResources(): void {
   if (overlayMoveSaveTimer) clearTimeout(overlayMoveSaveTimer)
   hotkeyCaptureSafetyTimer = null
   overlayMoveSaveTimer = null
-  stopAccessibilityPermissionMonitor()
+  accessibilityPermission.dispose()
   globalShortcut.unregisterAll()
   stopKeyboardHook()
   endOverlayDrag()
@@ -2567,22 +2584,50 @@ function disposeApplicationResources(): void {
   localDatabase = null
 }
 
-if (!hasSingleInstanceLock) app.quit()
+if (!hasSingleInstanceLock) {
+  // Normally another Curekey is already running and owns the tray. A lock left
+  // behind by a crash or a force quit produces the same answer, and the app
+  // would then exit with no window and no tray for no visible reason, so say so
+  // rather than disappearing silently.
+  console.warn(
+    'Another Curekey instance already holds the single-instance lock; exiting. ' +
+    'If no other Curekey is running, remove SingletonLock from the user data directory.'
+  )
+  app.quit()
+}
 
 registerApplicationLifecycle({
   start: async () => {
     if (!hasSingleInstanceLock) return
     if (process.platform === 'win32') app.setAppUserModelId('com.curevoicer.desktop')
     if (process.platform === 'darwin') app.dock?.hide()
+    logStartupStage('loading-state')
     await loadAppState()
-    secretVault = new SecretVault(path.join(app.getPath('userData'), 'secrets'), {
-      isAvailable: () => safeStorage.isEncryptionAvailable(),
-      encrypt: (value) => safeStorage.encryptString(value),
-      decrypt: (value) => safeStorage.decryptString(value)
+    protectedStorageManager = new ProtectedStorageManager({
+      isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
+      encryptString: (value) => safeStorage.encryptString(value),
+      decryptString: (value) => safeStorage.decryptString(value)
     })
-    void updateService.start(preferences.automaticUpdatesEnabled)
+    secretVault = protectedStorageManager.createVault(path.join(app.getPath('userData'), 'secrets'))
     applyVoiceCommandPreferences()
 
+    logStartupStage('registering-ipc')
+    registerIpc()
+
+    // Global input is brought up before the first Chromium session or window.
+    // It depends only on preferences, and macOS can block session creation
+    // behind a Keychain prompt for the Safe Storage item; starting here keeps
+    // shortcuts, layout switching and layout correction alive regardless.
+    if (preferences.onboardingCompleted) {
+      logStartupStage('activating-global-input')
+      try {
+        configureRecordingActivation(preferences)
+      } catch (error) {
+        console.warn('Could not configure recording activation', error)
+      }
+    }
+
+    logStartupStage('creating-session')
     session.defaultSession.setPermissionRequestHandler(
       (webContents, permission, callback, details) => {
         if (permission !== 'media' || !('mediaTypes' in details)) {
@@ -2598,7 +2643,7 @@ registerApplicationLifecycle({
       }
     )
 
-    registerIpc()
+    void updateService.start(preferences.automaticUpdatesEnabled)
     updateService.subscribe((status) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send(IPC.updateStatusChanged, status)
@@ -2615,6 +2660,7 @@ registerApplicationLifecycle({
     })
     await smartCorrectionService.refreshStatus()
     await asrEngine.refreshStatus?.()
+    logStartupStage('creating-windows')
     mainWindow = createWindow()
     if (!preferences.onboardingCompleted) {
       const onboardingWindow = mainWindow
@@ -2626,6 +2672,10 @@ registerApplicationLifecycle({
     }
     overlayWindow = createOverlayWindow()
     tray = createTray()
+    // The Carbon input-source helper is warmed only once the app is fully up.
+    // Spawning it during the first milliseconds of launch can leave it without
+    // a usable input-source list.
+    if (preferences.onboardingCompleted) prewarmKeyboardInput()
 
     if (smokeTestMode) {
       await Promise.all([
@@ -2652,14 +2702,7 @@ registerApplicationLifecycle({
       }
     }
 
-    if (preferences.onboardingCompleted) {
-      prewarmKeyboardInput()
-      try {
-        configureRecordingActivation(preferences)
-      } catch (error) {
-        console.warn('Could not configure recording activation', error)
-      }
-    }
+    logStartupStage('ready')
   },
   secondInstance: () => {
     // The tray app does not open settings for repeated launches.
@@ -2678,6 +2721,19 @@ registerApplicationLifecycle({
     app.exit(1)
   }
 })
+
+/**
+ * Records how far startup got and how long it took. A stage that never reports
+ * is the one that blocked, which is how a pending macOS Keychain or permission
+ * dialog becomes visible in a user-supplied log. Only stage names and elapsed
+ * milliseconds are written: never transcripts, clipboard, audio or secrets.
+ */
+function logStartupStage(stage: string): void {
+  console.info('Curekey startup stage', {
+    stage,
+    elapsedMs: Date.now() - startupBeganAt
+  })
+}
 
 function waitForRendererLoad(window: BrowserWindow): Promise<void> {
   if (!window.webContents.isLoadingMainFrame()) return Promise.resolve()

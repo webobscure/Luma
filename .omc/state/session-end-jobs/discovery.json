@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "cursor": 0,
+  "tickets": [
+    {
+      "sessionId": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+      "attempts": 0,
+      "retryAt": "2026-07-30T14:09:00.009Z",
+      "acknowledgedAt": "2026-07-30T14:09:00.957Z"
+    }
+  ]
+}

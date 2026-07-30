@@ -1,0 +1,368 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1785419638606,
+  "projectRoot": "/Users/atfamily/Work/Node projects/cure-voicer",
+  "techStack": {
+    "languages": [
+      {
+        "name": "JavaScript/TypeScript",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "package.json"
+        ]
+      },
+      {
+        "name": "TypeScript",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "tsconfig.json"
+        ]
+      }
+    ],
+    "frameworks": [
+      {
+        "name": "react",
+        "version": "19.2.8",
+        "category": "frontend"
+      },
+      {
+        "name": "react-dom",
+        "version": "19.2.8",
+        "category": "frontend"
+      },
+      {
+        "name": "@playwright/test",
+        "version": "1.61.1",
+        "category": "testing"
+      },
+      {
+        "name": "vite",
+        "version": "7.3.6",
+        "category": "build"
+      },
+      {
+        "name": "vitest",
+        "version": "4.1.10",
+        "category": "testing"
+      }
+    ],
+    "packageManager": "npm",
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": "npm run build",
+    "testCommand": "npm test",
+    "lintCommand": "npm run lint",
+    "devCommand": "npm run dev",
+    "scripts": {
+      "dev": "electron-vite dev",
+      "build:tray-icons": "node scripts/render-tray-icons.mjs",
+      "build:macos-icon": "node scripts/build-macos-icon.mjs",
+      "build:windows-icon": "node scripts/build-windows-icon.mjs",
+      "build:macos-asr": "node scripts/build-macos-native.mjs",
+      "build": "electron-vite build",
+      "lint": "oxlint src tests e2e scripts electron.vite.config.ts playwright.config.ts",
+      "pack:mac": "npm run build:macos-icon && npm run build:tray-icons && npm run build:macos-asr && npm run build && electron-builder --mac --arm64 --config electron-builder.yml --publish never",
+      "pack:win": "npm run build:windows-icon && npm run build:tray-icons && npm run build && electron-builder --win --x64 --config electron-builder.yml --publish never",
+      "pack:win:portable": "npm run build:windows-icon && npm run build:tray-icons && npm run build && electron-builder --win portable --x64 --config electron-builder.yml --publish never",
+      "pack:win:nsis": "npm run build:windows-icon && npm run build:tray-icons && npm run build && electron-builder --win nsis --x64 --config electron-builder.yml --publish never",
+      "preview": "electron-vite preview",
+      "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.e2e.json",
+      "test": "vitest run",
+      "test:smoke": "npm run build && node scripts/smoke-electron.mjs",
+      "test:e2e": "npm run build && playwright test --config playwright.config.ts",
+      "test:macos-keyboard": "node scripts/test-macos-keyboard-correction.mjs",
+      "test:macos-signature": "node scripts/verify-macos-app-signature.mjs",
+      "release:verify": "node scripts/verify-release-tag.mjs",
+      "check": "npm run typecheck && npm run lint && npm run test && npm run build"
+    }
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": "*.test.ts",
+    "fileOrganization": null
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [
+      "assets",
+      "docs",
+      "scripts",
+      "src",
+      "tests"
+    ],
+    "gitBranches": {
+      "defaultBranch": "main",
+      "branchingStrategy": null
+    }
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "assets": {
+      "path": "assets",
+      "purpose": "Static assets",
+      "fileCount": 1,
+      "lastAccessed": 1785419638592,
+      "keyFiles": []
+    },
+    "build": {
+      "path": "build",
+      "purpose": "Build output",
+      "fileCount": 1,
+      "lastAccessed": 1785419638593,
+      "keyFiles": [
+        "entitlements.mac.plist"
+      ]
+    },
+    "docs": {
+      "path": "docs",
+      "purpose": "Documentation",
+      "fileCount": 15,
+      "lastAccessed": 1785419638595,
+      "keyFiles": [
+        "WINDOWS_BETA.md",
+        "adding-integration.md",
+        "adding-transcription-provider.md",
+        "adding-voice-command.md",
+        "architecture.md"
+      ]
+    },
+    "e2e": {
+      "path": "e2e",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1785419638595,
+      "keyFiles": [
+        "app-launch.e2e.ts"
+      ]
+    },
+    "native": {
+      "path": "native",
+      "purpose": null,
+      "fileCount": 0,
+      "lastAccessed": 1785419638595,
+      "keyFiles": []
+    },
+    "out": {
+      "path": "out",
+      "purpose": "Build output",
+      "fileCount": 0,
+      "lastAccessed": 1785419638595,
+      "keyFiles": []
+    },
+    "outputs": {
+      "path": "outputs",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1785419638596,
+      "keyFiles": [
+        "cure-voicer-problems-presentation-ru.pptx",
+        "cure-voicer-reference-guide-ru.docx"
+      ]
+    },
+    "release": {
+      "path": "release",
+      "purpose": null,
+      "fileCount": 35,
+      "lastAccessed": 1785419638596,
+      "keyFiles": [
+        "Cure-Voicer-0.1.0-macos-arm64.dmg",
+        "Cure-Voicer-0.1.0-macos-arm64.dmg.blockmap",
+        "Cure-Voicer-0.1.0-macos-arm64.zip",
+        "Cure-Voicer-0.1.0-macos-arm64.zip.blockmap",
+        "Cure-Voicer-0.1.1-beta.2-macos-arm64.dmg"
+      ]
+    },
+    "scripts": {
+      "path": "scripts",
+      "purpose": "Build/utility scripts",
+      "fileCount": 9,
+      "lastAccessed": 1785419638596,
+      "keyFiles": [
+        "build-macos-icon.mjs",
+        "build-macos-native.mjs",
+        "build-windows-icon.mjs",
+        "notarize.mjs",
+        "render-tray-icons.mjs"
+      ]
+    },
+    "src": {
+      "path": "src",
+      "purpose": "Source code",
+      "fileCount": 0,
+      "lastAccessed": 1785419638596,
+      "keyFiles": []
+    },
+    "test-results": {
+      "path": "test-results",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1785419638596,
+      "keyFiles": []
+    },
+    "tests": {
+      "path": "tests",
+      "purpose": "Test files",
+      "fileCount": 57,
+      "lastAccessed": 1785419638597,
+      "keyFiles": [
+        "accelerator-capture.test.ts",
+        "accelerator-display.test.ts",
+        "accessibility-permission-service.test.ts",
+        "appearance.test.ts",
+        "asr.test.ts"
+      ]
+    }
+  },
+  "hotPaths": [
+    {
+      "path": "src/main/index.ts",
+      "accessCount": 5,
+      "lastAccessed": 1785421286198,
+      "type": "file"
+    },
+    {
+      "path": "src/renderer/styles.css",
+      "accessCount": 4,
+      "lastAccessed": 1785421106210,
+      "type": "file"
+    },
+    {
+      "path": "src/modules/insertion/insertion-service.ts",
+      "accessCount": 4,
+      "lastAccessed": 1785421366869,
+      "type": "file"
+    },
+    {
+      "path": "src/renderer/app/i18n/messages.ts",
+      "accessCount": 3,
+      "lastAccessed": 1785421097937,
+      "type": "file"
+    },
+    {
+      "path": "native/macos-asr/Sources/CureVoicerInput/main.swift",
+      "accessCount": 3,
+      "lastAccessed": 1785421250503,
+      "type": "file"
+    },
+    {
+      "path": "src/main/recording-service.ts",
+      "accessCount": 2,
+      "lastAccessed": 1785420875136,
+      "type": "file"
+    },
+    {
+      "path": "src/main/services/platform-text-input.ts",
+      "accessCount": 2,
+      "lastAccessed": 1785421053972,
+      "type": "file"
+    },
+    {
+      "path": "src/modules/insertion/keyboard-provider.ts",
+      "accessCount": 2,
+      "lastAccessed": 1785421083414,
+      "type": "file"
+    },
+    {
+      "path": "src/modules/insertion/accessibility-provider.ts",
+      "accessCount": 2,
+      "lastAccessed": 1785421083881,
+      "type": "file"
+    },
+    {
+      "path": "src/renderer/app/SettingsShell.tsx",
+      "accessCount": 2,
+      "lastAccessed": 1785421096134,
+      "type": "file"
+    },
+    {
+      "path": "src/modules/insertion/clipboard-safe-provider.ts",
+      "accessCount": 2,
+      "lastAccessed": 1785421109146,
+      "type": "file"
+    },
+    {
+      "path": "src/modules/insertion/provider-result.ts",
+      "accessCount": 2,
+      "lastAccessed": 1785421249413,
+      "type": "file"
+    },
+    {
+      "path": "src/main/services/global-keyboard-hook.ts",
+      "accessCount": 2,
+      "lastAccessed": 1785421302851,
+      "type": "file"
+    },
+    {
+      "path": "tests/insertion-service.test.ts",
+      "accessCount": 2,
+      "lastAccessed": 1785421379046,
+      "type": "file"
+    },
+    {
+      "path": "src/main/text-inserter.ts",
+      "accessCount": 1,
+      "lastAccessed": 1785420568809,
+      "type": "file"
+    },
+    {
+      "path": "src/renderer/features/history/HistoryPage.tsx",
+      "accessCount": 1,
+      "lastAccessed": 1785420579945,
+      "type": "file"
+    },
+    {
+      "path": "src/renderer/features/clipboard/ClipboardSettingsPage.tsx",
+      "accessCount": 1,
+      "lastAccessed": 1785420586746,
+      "type": "file"
+    },
+    {
+      "path": "src/modules/clipboard/clipboard-transaction.ts",
+      "accessCount": 1,
+      "lastAccessed": 1785420661032,
+      "type": "file"
+    },
+    {
+      "path": "src/main/app/create-application-services.ts",
+      "accessCount": 1,
+      "lastAccessed": 1785420685879,
+      "type": "file"
+    },
+    {
+      "path": "src/main/services/mac-application-context.ts",
+      "accessCount": 1,
+      "lastAccessed": 1785420811195,
+      "type": "file"
+    },
+    {
+      "path": "src/renderer/index.ts",
+      "accessCount": 1,
+      "lastAccessed": 1785420841005,
+      "type": "file"
+    },
+    {
+      "path": "src/renderer/audio-recorder.ts",
+      "accessCount": 1,
+      "lastAccessed": 1785420852781,
+      "type": "file"
+    },
+    {
+      "path": "src/main/services/keyboard-layout-correction.ts",
+      "accessCount": 1,
+      "lastAccessed": 1785420958486,
+      "type": "file"
+    },
+    {
+      "path": "src/shared/types/insertion.ts",
+      "accessCount": 1,
+      "lastAccessed": 1785421261589,
+      "type": "file"
+    }
+  ],
+  "userDirectives": []
+}

@@ -202,6 +202,10 @@ export interface DiagnosticReport {
   permissions: {
     microphone: string
     globalInput: boolean
+    /** Which observer is actually delivering global keys, if any. */
+    globalInputBackend?: 'native' | 'uiohook' | 'none'
+    /** Error name when no global input observer could be started. */
+    globalInputFailure?: string
   }
   shortcuts: {
     configured: number
@@ -305,7 +309,7 @@ export interface CureVoicerApi {
   cancelDictation(): Promise<void>
   setOverlayPlacement(mode: Exclude<OverlayPlacementMode, 'custom'>): Promise<OverlayPlacement>
   updatePreferences(patch: Partial<AppPreferences>): Promise<AppPreferences>
-  requestGlobalInputAccess(): Promise<boolean>
+  requestGlobalInputAccess(options?: { prompt?: boolean }): Promise<boolean>
   openSystemSettings(kind: PermissionSettingsKind): Promise<void>
   completeOnboarding(): Promise<AppPreferences>
   setHotkeyCapture(active: boolean): Promise<boolean>

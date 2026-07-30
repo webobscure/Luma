@@ -137,3 +137,65 @@ after an update even though the bundle identifier and installation path did not
 change. Curekey detects a denied microphone on the next explicit dictation
 attempt, shows a specific error and opens the Microphone privacy pane. Stable
 permission identity across updates requires a Developer ID signed release.
+
+## Startup, permissions and the Safe Storage Keychain item
+
+Startup order is load-bearing. Global input is registered before the first
+Chromium session or `BrowserWindow` is created, because Chromium initialises its
+`OSCrypt` key from the login Keychain on that first touch, and on macOS that call
+blocks the Electron main thread until the user answers. An ad-hoc signed bundle
+makes that prompt likely: the Keychain ACL for the `cure-voicer Safe Storage`
+item can only pin raw code hashes when there is no Developer ID designated
+requirement, so every rebuild produces a hash the ACL does not list. Registering
+shortcuts, the keyboard hook and layout switching first keeps those features
+alive while the prompt is pending. `logStartupStage` records each step with the
+elapsed milliseconds; the stage that never appears is the one that blocked.
+
+The prompt itself cannot be removed without stable signing. It appears once per
+new code hash and, once the user allows it, does not return for that build.
+Answering "Always Allow" appends the new hash to the ACL, which is why a
+long-lived beta profile accumulates several entries. Never work around this by
+disabling `safeStorage`, by `--use-mock-keychain`, or by deleting the user's
+Keychain item.
+
+`ProtectedStorageManager` owns every `safeStorage` call. It probes availability
+at most once per session and records refusals, so a denied Keychain cannot turn
+into a prompt loop, and it converts a failed decrypt into
+`ProtectedStorageDecryptError`. `readProtectedSecret` treats an undecryptable
+value as absent and leaves the stored bytes untouched, so a value written by an
+older or differently signed build can still be recovered later rather than being
+silently overwritten.
+
+`AXIsProcessTrusted` returns a false negative for a short while after launch even
+when Accessibility is granted. A single negative answer must therefore never
+trigger the system dialog. `AccessibilityPermissionService` keeps status checks
+silent, shows the dialog at most once per session and only from an explicit user
+action, and otherwise polls quietly until the permission appears or is no longer
+needed. The renderer refreshes permission state on window focus through the same
+non-prompting path.
+
+If the app exits abnormally, the Chromium `SingletonLock` in the user data
+directory can survive. Chromium usually breaks a stale lock on the next launch,
+but not deterministically; when it does not, `requestSingleInstanceLock` returns
+false and the process exits with no window and no tray. That case is logged.
+Removing `SingletonLock` from the user data directory recovers it.
+
+## Input-source state in the persistent helper
+
+`cure-voicer-input serve` is long-lived and blocks on stdin between requests.
+Carbon refreshes its cached "current keyboard input source" only while a process
+pumps its run loop, so without draining pending notifications the helper keeps
+reporting whichever layout was active when it started. Every layout decision then
+runs against stale state: `toggle-layout` picks the wrong target, `ensure-layout`
+believes it is already done, and automatic correction compares the typed word
+against the wrong layout and silently declines. `currentKeyboardLayout()` drains
+already-signalled run-loop sources before reading, which keeps the answer
+current without ever blocking.
+
+The helper's context commands are also the source of truth for whether a field
+may be edited. Swift's `JSONEncoder` omits nil optionals rather than emitting
+null, and `keyboard-context` never reports a window title, so the parsing schema
+must accept absent keys. A schema that required them rejected every response,
+which the correction service could only interpret as "focus unknown" and fail
+closed — disabling correction entirely while looking like a permission problem.
+`isSecureField` stays mandatory: a response without it is still rejected.

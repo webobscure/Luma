@@ -102,6 +102,17 @@ export class TextInsertionService {
         }
       }
       if (result.outcome === 'cancelled') return { ...result, attempts }
+      // 'accessibility' sets the focused element's value with a single atomic
+      // AX call: it either wrote the text or it didn't, there is no partial
+      // state. Some hosts (Chromium/Electron AX bridges) report a non-success
+      // code even though the value was actually applied. Falling through to
+      // another mode on that 'failed' outcome would then paste the same text
+      // a second time on top of what accessibility already wrote, which reads
+      // to the user as duplicated dictation output. Treat its failure as
+      // terminal instead of fallback-eligible.
+      if (result.outcome === 'failed' && mode === 'accessibility') {
+        return { ...result, usedFallback: attempts.length > 1, attempts }
+      }
     }
 
     return {

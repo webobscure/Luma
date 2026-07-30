@@ -66,6 +66,18 @@ export function DiagnosticsPage({ client }: DiagnosticsPageProps): React.JSX.Ele
         ok={diagnostics.globalInputAvailable}
       />
       <DiagnosticCard
+        label={tr('Наблюдение за клавишами', 'Key observer')}
+        value={
+          diagnostics.report.permissions.globalInputFailure
+            ?? diagnostics.report.permissions.globalInputBackend
+            ?? tr('Неизвестно', 'Unknown')
+        }
+        ok={
+          diagnostics.report.permissions.globalInputBackend === 'native' ||
+          diagnostics.report.permissions.globalInputBackend === 'uiohook'
+        }
+      />
+      <DiagnosticCard
         label={tr('Первичная настройка', 'Initial setup')}
         value={diagnostics.onboardingCompleted ? tr('Завершена', 'Complete') : tr('Не завершена', 'Incomplete')}
         ok={diagnostics.onboardingCompleted}

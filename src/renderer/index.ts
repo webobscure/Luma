@@ -412,7 +412,7 @@ async function requestOnboardingMicrophone(): Promise<boolean> {
 async function requestOnboardingAccessibility(): Promise<void> {
   if (appPlatform !== 'darwin' || globalInputAvailable) return
   try {
-    globalInputAvailable = (await api?.requestGlobalInputAccess()) ?? true
+    globalInputAvailable = (await api?.requestGlobalInputAccess({ prompt: true })) ?? true
     if (!globalInputAvailable) {
       await api?.openSystemSettings('accessibility')
       onboardingController.update({

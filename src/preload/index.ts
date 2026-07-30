@@ -55,7 +55,8 @@ const api: CureVoicerApi = {
     ipcRenderer.invoke(IPC.setOverlayPlacement, mode),
   updatePreferences: (patch: Partial<AppPreferences>) =>
     ipcRenderer.invoke(IPC.updatePreferences, patch),
-  requestGlobalInputAccess: () => ipcRenderer.invoke(IPC.requestGlobalInputAccess),
+  requestGlobalInputAccess: (options?: { prompt?: boolean }) =>
+    ipcRenderer.invoke(IPC.requestGlobalInputAccess, options),
   openSystemSettings: (kind: PermissionSettingsKind) =>
     ipcRenderer.invoke(IPC.openSystemSettings, kind),
   completeOnboarding: () => ipcRenderer.invoke(IPC.completeOnboarding),

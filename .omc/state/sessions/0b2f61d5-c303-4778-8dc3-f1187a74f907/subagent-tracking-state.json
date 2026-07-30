@@ -1,0 +1,28 @@
+{
+  "agents": [
+    {
+      "agent_id": "ac41905f12d52e8d9",
+      "agent_type": "oh-my-claudecode:debugger",
+      "started_at": "2026-07-30T14:13:23.851Z",
+      "parent_mode": "none",
+      "status": "completed",
+      "completed_at": "2026-07-30T14:20:40.991Z",
+      "duration_ms": 437140
+    },
+    {
+      "agent_id": "a3539c206bf8d753b",
+      "agent_type": "untracked-native-fork",
+      "started_at": "2026-07-30T14:26:24.601Z",
+      "parent_mode": "none",
+      "status": "completed",
+      "completed_at": "2026-07-30T14:26:24.601Z",
+      "synthetic": true,
+      "telemetry_status": "unmatched_stop",
+      "telemetry_note": "SubagentStop arrived without a matching SubagentStart; native Agent/Task start telemetry was not observed."
+    }
+  ],
+  "total_spawned": 1,
+  "total_completed": 2,
+  "total_failed": 0,
+  "last_updated": "2026-07-30T14:26:24.705Z"
+}

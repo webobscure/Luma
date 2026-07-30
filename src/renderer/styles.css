@@ -210,36 +210,6 @@ body[data-platform='win32'] .sidebar-drag-region { height: 18px; flex-basis: 18p
 
 .content-toolbar p { margin: 3px 0 0; color: var(--secondary); font-size: 10px; }
 
-.service-switch {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--secondary);
-  font-size: 10px;
-  font-weight: 520;
-}
-
-.service-switch i {
-  position: relative;
-  display: block;
-  width: 36px;
-  height: 21px;
-  border-radius: 999px;
-  background: #34c759;
-  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.08);
-}
-
-.service-switch b {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.26);
-}
-
 .content-scroll {
   min-height: 0;
   flex: 1 1 0;
@@ -989,6 +959,49 @@ body[data-state='recording'] .level-meter span { background: #ff453a; }
   background: color-mix(in srgb, var(--accent) 8%, var(--control));
   box-shadow: 0 0 0 3px rgba(10, 132, 255, .13);
 }
+.command-setting-card > .shortcut-capture {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 10px;
+  border: .5px solid var(--separator);
+  border-radius: 11px;
+  background: var(--control);
+  outline: none;
+  cursor: pointer;
+  font: inherit;
+}
+.command-setting-card > .shortcut-capture:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--separator)); }
+.command-setting-card > .shortcut-capture.is-capturing {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--control));
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, .13);
+}
+.shortcut-keys { display: flex; align-items: center; gap: 4px; }
+/* The separator is decorative: the keycaps already read as a combination. */
+.shortcut-keys > kbd + kbd::before {
+  margin-right: 4px;
+  color: var(--secondary);
+  content: "+";
+  font-size: 10px;
+}
+.shortcut-keys > kbd {
+  display: inline-flex;
+  min-width: 25px;
+  height: 23px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  border: .5px solid rgba(60, 60, 67, .15);
+  border-radius: 6px;
+  color: var(--label);
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08), inset 0 .5px rgba(255, 255, 255, .5);
+  font-size: 11px;
+  font-weight: 650;
+}
+.shortcut-capture-hint, .shortcut-capture-empty { color: var(--secondary); font-size: 11px; }
 .command-setting-card textarea:focus,
 .command-setting-card > input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(10, 132, 255, .13); }
 .command-settings-list > .inline-message { min-height: 18px; margin: 2px 4px; color: var(--secondary); font-size: 11px; }

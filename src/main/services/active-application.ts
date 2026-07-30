@@ -1,18 +1,11 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { z } from 'zod'
 import type { ActiveApplicationProvider } from '../../modules/insertion/ports'
 import type { ActiveApplicationContext } from '../../shared/types/insertion'
 import { resolveMacInputBinary } from './platform-text-input'
+import { parseMacContext } from './mac-application-context'
 
 const execFileAsync = promisify(execFile)
-const macContextSchema = z.object({
-  applicationName: z.string().nullable(),
-  applicationId: z.string().nullable(),
-  processId: z.number().int().positive().nullable(),
-  windowTitle: z.string().nullable(),
-  isSecureField: z.boolean()
-})
 
 export class SystemActiveApplicationProvider implements ActiveApplicationProvider {
   async getActiveApplication(): Promise<ActiveApplicationContext> {
@@ -85,19 +78,6 @@ async function getMacSystemEventsContext(): Promise<ActiveApplicationContext> {
         : focusedElementKnown === 'true'
           ? false
           : undefined,
-    capturedAt: new Date().toISOString()
-  }
-}
-
-function parseMacContext(output: string): ActiveApplicationContext {
-  const parsed = macContextSchema.parse(JSON.parse(output))
-  return {
-    platform: 'darwin',
-    applicationName: parsed.applicationName ?? undefined,
-    applicationId: parsed.applicationId ?? undefined,
-    processId: parsed.processId ?? undefined,
-    windowTitle: parsed.windowTitle ?? undefined,
-    isSecureField: parsed.isSecureField,
     capturedAt: new Date().toISOString()
   }
 }

@@ -19,6 +19,12 @@ export const permissionSettingsKindSchema = z.enum([
   'accessibility'
 ])
 
+export const requestGlobalInputAccessSchema = z
+  .object({
+    prompt: z.boolean().optional()
+  })
+  .optional()
+
 export const holdKeySchema = z.enum([
   'left-control',
   'right-control',

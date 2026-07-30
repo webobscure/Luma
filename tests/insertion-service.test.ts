@@ -82,6 +82,20 @@ describe('TextInsertionService', () => {
     ])
   })
 
+  it('does not fall through to another mode when accessibility insertion fails', async () => {
+    const accessibilityContext: InsertionContext = { ...context, requestedMode: 'accessibility' }
+    const accessibility = provider('accessibility', 'failed')
+    const clipboard = provider('clipboard-safe', 'inserted')
+    const service = new TextInsertionService([accessibility, clipboard], {
+      fallbackModes: ['clipboard-safe'],
+      activeApplications: activeApplication()
+    })
+
+    const result = await service.insertText('text', accessibilityContext)
+    expect(result).toMatchObject({ providerId: 'accessibility', outcome: 'failed' })
+    expect(clipboard.insertText).not.toHaveBeenCalled()
+  })
+
   it('skips unsupported providers', async () => {
     const keyboard = provider('keyboard', 'inserted', false)
     const editor = provider('internal-editor', 'opened-editor')

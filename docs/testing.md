@@ -20,6 +20,11 @@ native RU/EN word replacement plus the final input source without touching the
 clipboard. It requires macOS Accessibility permission and an installed app at
 `/Applications/Curekey.app` (override with `CURE_VOICER_APP_PATH`).
 
+Quit Curekey before running it. The script drives the input helper directly, so
+a running instance corrects the same keystrokes a second time and the assertion
+fails with doubled text. A pass while Curekey is running means live correction
+is not working.
+
 ## Current suites
 
 - audio resampling and WAV encoding;

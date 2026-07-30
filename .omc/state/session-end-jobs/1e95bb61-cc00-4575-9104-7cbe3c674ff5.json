@@ -1,0 +1,321 @@
+{
+  "version": 1,
+  "jobId": "e257fe3a-0f94-46f7-a282-f824e067f479",
+  "sessionId": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+  "scopeKey": "70db5513226dd263a02e50836cf6d5da6fb52ef0ded2422ea14f69dc3b64b227",
+  "revision": 41,
+  "createdAt": "2026-07-30T14:08:59.996Z",
+  "updatedAt": "2026-07-30T14:09:00.949Z",
+  "producerGraceExpiresAt": "2026-07-30T14:09:29.996Z",
+  "bestEffortDeadlineAt": "2026-07-30T14:10:20.996Z",
+  "producers": {
+    "core": {
+      "state": "sealed",
+      "intentKey": "3ee180a9d8f46c1acd234295ab6b3fcc2527af0714341452652c0fe44ca116ab",
+      "payloadDigest": "3ee180a9d8f46c1acd234295ab6b3fcc2527af0714341452652c0fe44ca116ab",
+      "sealedAt": "2026-07-30T14:09:00.037Z",
+      "sealedBy": "foreground"
+    },
+    "wiki": {
+      "state": "no-op",
+      "sealedAt": "2026-07-30T14:08:59.996Z",
+      "sealedBy": "wiki-producer"
+    }
+  },
+  "actions": {
+    "foreground-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 0,
+      "idempotencyKey": "febf6dba2f2536433960a07f7cedce72e946b43ced0896570df80f017b8914d2",
+      "payload": {
+        "transcriptPath": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+        "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+        "reason": "other",
+        "input": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "transcript_path": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+          "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "ended_at": "2026-07-30T14:08:59.994Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {},
+        "foregroundResult": {
+          "removedTransientFiles": 1,
+          "completedAt": "2026-07-30T14:09:00.037Z"
+        }
+      },
+      "budgetMs": 9000,
+      "completedAt": "2026-07-30T14:09:00.037Z",
+      "lastOutcomeCode": "completed"
+    },
+    "wiki-capture": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 0,
+      "idempotencyKey": "1719cd1ef5b51e0269b78c4cb8c9308c9c1f7b82fd1c067fc034c060f23863f5",
+      "payload": {},
+      "budgetMs": 9000,
+      "completedAt": "2026-07-30T14:08:59.996Z"
+    },
+    "team-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "cee6ac31df545408e1e822247ac249b3f8182a98a5fe8e448ae3b251e55bdee1",
+      "payload": {
+        "transcriptPath": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+        "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+        "reason": "other",
+        "input": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "transcript_path": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+          "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "ended_at": "2026-07-30T14:08:59.994Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-07-30T14:09:00.080Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "f30db62f-bce3-4dba-be70-3bd665438b72",
+        "phase": "terminal",
+        "deadlineAt": "2026-07-30T14:09:10.051Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-07-30T14:09:00.189Z"
+    },
+    "python-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "1f1370c4ac056606059d517e2f106b602d8cbcb04587b3fcc5f3b9f89e649cd0",
+      "payload": {
+        "transcriptPath": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+        "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+        "reason": "other",
+        "input": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "transcript_path": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+          "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "ended_at": "2026-07-30T14:08:59.994Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-07-30T14:09:00.208Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "fbdedeeb-a7ed-41d2-9107-cb65d0ab0081",
+        "phase": "terminal",
+        "deadlineAt": "2026-07-30T14:09:10.051Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-07-30T14:09:00.329Z"
+    },
+    "reply-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "0b3a8b47c28b26d56aca004d4f572b96c118f16819c0d35162418816f9a5420a",
+      "payload": {
+        "transcriptPath": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+        "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+        "reason": "other",
+        "input": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "transcript_path": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+          "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "ended_at": "2026-07-30T14:08:59.994Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-07-30T14:09:00.347Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "d3436682-bbf2-4085-bec7-7ee2511d5e83",
+        "phase": "terminal",
+        "deadlineAt": "2026-07-30T14:09:10.051Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-07-30T14:09:00.458Z"
+    },
+    "callback": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "d068ede2655bf89e0c0950e087d0603d7dcf45538e94f20a654d08c6f4841895",
+      "payload": {
+        "transcriptPath": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+        "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+        "reason": "other",
+        "input": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "transcript_path": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+          "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "ended_at": "2026-07-30T14:08:59.994Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {}
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-07-30T14:09:00.477Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "e1b6bb17-fbe3-4681-9404-b6bd0288a489",
+        "phase": "terminal",
+        "deadlineAt": "2026-07-30T14:09:10.051Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-07-30T14:09:00.604Z"
+    },
+    "notification": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "89c0438ff63097ce04beb60efb87292ff68a7af350a0ee331f3de9dbf42d62fc",
+      "payload": {
+        "transcriptPath": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+        "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+        "reason": "other",
+        "input": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "transcript_path": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+          "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "ended_at": "2026-07-30T14:08:59.994Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {}
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-07-30T14:09:00.621Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "5d1704ad-135d-4fa5-993f-15440894170a",
+        "phase": "terminal",
+        "deadlineAt": "2026-07-30T14:09:10.051Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-07-30T14:09:00.782Z"
+    },
+    "openclaw": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "31fe8f6e1cf204e27006de511df257326fdd98655122ca437013e8779ffc735b",
+      "payload": {
+        "transcriptPath": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+        "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+        "reason": "other",
+        "input": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "transcript_path": "/Users/atfamily/.claude/projects/-Users-atfamily-Work-Node-projects-cure-voicer/1e95bb61-cc00-4575-9104-7cbe3c674ff5.jsonl",
+          "cwd": "/Users/atfamily/Work/Node projects/cure-voicer",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "1e95bb61-cc00-4575-9104-7cbe3c674ff5",
+          "ended_at": "2026-07-30T14:08:59.994Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {}
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-07-30T14:09:00.800Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "0c47a9e8-73ef-4c68-a52a-79b8fdc23387",
+        "phase": "terminal",
+        "deadlineAt": "2026-07-30T14:09:10.051Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-07-30T14:09:00.915Z"
+    }
+  },
+  "owner": null,
+  "phase": "complete",
+  "completion": {
+    "completedAt": "2026-07-30T14:09:00.931Z",
+    "terminalDigest": "3c5b89b4d0af68cad3fb931c73a97ff34f80b8fb1c81a2c6b7cd4e8b25937c21",
+    "terminalRevision": 40
+  }
+}

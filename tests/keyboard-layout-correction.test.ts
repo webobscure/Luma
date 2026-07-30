@@ -100,6 +100,12 @@ describe('keyboard layout correction', () => {
     expect(findLayoutCorrection(physicalWord('qzxv'), 'en')).toBeNull()
   })
 
+  it('does not rewrite a valid Russian verb form typed with the Russian layout', () => {
+    const strokes = physicalWord('pflth;bdftimcz')
+    expect(wordForLayout(strokes, 'ru')).toBe('задерживаешься')
+    expect(findLayoutCorrection(strokes, 'ru')).toBeNull()
+  })
+
   it('recognizes inflected Russian words typed in the English layout', () => {
     expect(findLayoutCorrection(physicalWord('dsltktybtv'), 'en')?.replacement)
       .toBe('выделением')

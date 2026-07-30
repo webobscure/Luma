@@ -242,9 +242,19 @@ private let globalInputMonitorCallback: CGEventTapCallBack = {
     let kind: String
     let macKeycode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
     if eventType == .flagsChanged {
-        kind = CGEventSource.keyState(.combinedSessionState, key: macKeycode)
-            ? "keydown"
-            : "keyup"
+        // The tap is head-inserted, so it runs before the system updates its
+        // key state. Querying `CGEventSource.keyState` there reports the state
+        // *before* this event and turns every modifier press into a release,
+        // which silently disables modifier-only shortcuts and hold-to-talk.
+        // The event's own device-dependent flag bit is authoritative and also
+        // distinguishes the left and right key of a pair.
+        if let mask = deviceModifierMask(for: macKeycode) {
+            kind = (event.flags.rawValue & mask) != 0 ? "keydown" : "keyup"
+        } else {
+            kind = CGEventSource.keyState(.combinedSessionState, key: macKeycode)
+                ? "keydown"
+                : "keyup"
+        }
     } else {
         kind = eventType == .keyDown ? "keydown" : "keyup"
     }
@@ -265,6 +275,25 @@ private func emitGlobalInputEvent(kind: String, keycode: Int, event: CGEvent) {
         "\"shiftKey\":\(flags.contains(.maskShift))}\n"
     json.withCString { pointer in
         _ = Darwin.write(STDOUT_FILENO, pointer, strlen(pointer))
+    }
+}
+
+/**
+ * Device-dependent modifier bits from `IOKit/hidsystem/IOLLEvent.h`. Unlike the
+ * shared `.maskShift`/`.maskAlternate` flags these identify the individual
+ * physical key, so a chord such as Shift+Option reports each side correctly.
+ */
+private func deviceModifierMask(for keycode: CGKeyCode) -> UInt64? {
+    switch keycode {
+    case 54: return 0x0010 // right command
+    case 55: return 0x0008 // left command
+    case 56: return 0x0002 // left shift
+    case 58: return 0x0020 // left option
+    case 59: return 0x0001 // left control
+    case 60: return 0x0004 // right shift
+    case 61: return 0x0040 // right option
+    case 62: return 0x2000 // right control
+    default: return nil
     }
 }
 
@@ -381,7 +410,21 @@ private func emitProtocol(_ response: InputResponse) {
     }
 }
 
+/**
+ * Carbon refreshes its cached "current input source" only while the process
+ * pumps its run loop, and `serve` blocks on stdin between requests. Without
+ * this drain the helper keeps reporting whichever layout was active when it
+ * started, so every layout decision is made against stale state.
+ */
+private func drainPendingInputSourceNotifications() {
+    // Bounded: only already-signalled sources are handled, never a wait.
+    for _ in 0..<32 {
+        if CFRunLoopRunInMode(.defaultMode, 0, true) != .handledSource { return }
+    }
+}
+
 private func currentKeyboardLayout() -> String {
+    drainPendingInputSourceNotifications()
     guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else {
         return "unknown"
     }
@@ -470,7 +513,13 @@ private func keyboardInputSources(for targetLayout: String) -> [TISInputSource] 
             matches.append(languageSource)
         }
     }
-    keyboardInputSourceCache.values[targetLayout] = matches
+    // Never cache an empty result. Carbon can report no selectable sources when
+    // the helper is spawned very early in the parent's launch, and caching that
+    // would make every later layout request fail for the lifetime of the
+    // process. Re-resolving on the next request costs one enumeration.
+    if !matches.isEmpty {
+        keyboardInputSourceCache.values[targetLayout] = matches
+    }
     return matches
 }
 
@@ -521,6 +570,11 @@ private struct ApplicationContext: Encodable {
     let applicationId: String?
     let processId: Int32?
     let windowTitle: String?
+    // `localizedName` is the short name macOS shows in the menu bar ("Code"),
+    // while users recognise the bundle they installed ("Visual Studio Code").
+    // The bundle path carries the second name so exception rules can match
+    // either. It is an application path, never a document or user content.
+    let bundlePath: String?
     let isSecureField: Bool
 }
 
@@ -531,6 +585,7 @@ private func emitKeyboardContext() throws {
         applicationId: application?.bundleIdentifier,
         processId: application?.processIdentifier,
         windowTitle: nil,
+        bundlePath: application?.bundleURL?.path,
         isSecureField: IsSecureEventInputEnabled()
     )
     let data = try JSONEncoder().encode(context)
@@ -595,6 +650,7 @@ private func emitContext() throws {
         applicationId: application?.bundleIdentifier,
         processId: application?.processIdentifier,
         windowTitle: windowTitle,
+        bundlePath: application?.bundleURL?.path,
         isSecureField: isSecureField
     )
     let data = try JSONEncoder().encode(context)

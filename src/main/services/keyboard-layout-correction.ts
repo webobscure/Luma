@@ -37,6 +37,15 @@ export interface KeyboardCorrectionApplicationPolicy {
   applicationIds: readonly string[]
 }
 
+/** Why a buffered word was left untouched. Carries no text and no app identity. */
+export type CorrectionSkipReason =
+  | 'layout-unknown'
+  /** The focused element could not be read at all, usually a missing permission. */
+  | 'focus-unknown'
+  | 'protected-field'
+  | 'own-process'
+  | 'excluded-application'
+
 export interface KeyboardCorrectionApplicationProvider extends ActiveApplicationProvider {
   getKeyboardCorrectionApplication?(): ReturnType<ActiveApplicationProvider['getActiveApplication']>
 }
@@ -76,8 +85,27 @@ export class KeyboardLayoutCorrectionService {
     private readonly input: KeyboardCorrectionInput,
     private readonly applications: KeyboardCorrectionApplicationProvider,
     private readonly ownProcessId: number,
-    private readonly reportFailure: (error: unknown) => void = () => undefined
+    private readonly reportFailure: (error: unknown) => void = () => undefined,
+    /**
+     * Receives a reason code whenever a buffered word is deliberately left
+     * alone. Reason codes only; never the typed text or the application name.
+     */
+    private readonly reportSkip: (reason: CorrectionSkipReason) => void = () => undefined
   ) {}
+
+  private skipReason(
+    context: Awaited<ReturnType<ActiveApplicationProvider['getActiveApplication']>>,
+    applicationPolicy: KeyboardCorrectionApplicationPolicy
+  ): CorrectionSkipReason | null {
+    // Both still fail closed. They are reported apart because an unreadable
+    // focus points at Accessibility/Automation permission, while a true secure
+    // field is the feature working as intended.
+    if (context.isSecureField === undefined) return 'focus-unknown'
+    if (context.isSecureField) return 'protected-field'
+    if (context.processId === this.ownProcessId) return 'own-process'
+    if (!applicationPolicyAllows(context, applicationPolicy)) return 'excluded-application'
+    return null
+  }
 
   get isReplacing(): boolean {
     return this.replacing
@@ -164,12 +192,14 @@ export class KeyboardLayoutCorrectionService {
       pending.contextPromise,
       pending.layoutPromise
     ])
-    if (
-      layout === 'unknown' ||
-      context.isSecureField !== false ||
-      context.processId === this.ownProcessId ||
-      !applicationPolicyAllows(context, normalizeApplicationPolicy(applicationPolicy))
-    ) {
+    if (layout === 'unknown') {
+      this.reportSkip('layout-unknown')
+      this.reset()
+      return false
+    }
+    const skip = this.skipReason(context, normalizeApplicationPolicy(applicationPolicy))
+    if (skip) {
+      this.reportSkip(skip)
       this.reset()
       return false
     }
@@ -229,7 +259,9 @@ export class KeyboardLayoutCorrectionService {
     this.contextPromise = (keyboardContext ?? this.applications.getActiveApplication()).catch(() => ({
       platform: 'unknown',
       capturedAt: new Date().toISOString(),
-      isSecureField: true
+      // Unknown, not "protected": the probe failed rather than reporting a
+      // secure field. Correction still refuses to run, but the log says why.
+      isSecureField: undefined
     }))
     this.layoutPromise = this.input.getActiveKeyboardLayout().catch(() => 'unknown')
   }
@@ -265,14 +297,16 @@ export class KeyboardLayoutCorrectionService {
     const layoutPromise = this.layoutPromise
     if (!contextPromise || !layoutPromise) return
     const [context, layout] = await Promise.all([contextPromise, layoutPromise])
-    if (
-      generation !== this.generation ||
-      layout === 'unknown' ||
-      context.isSecureField !== false ||
-      context.processId === this.ownProcessId ||
-      !applicationPolicyAllows(context, applicationPolicy)
-    ) {
-      if (generation === this.generation) this.reset()
+    if (generation !== this.generation) return
+    if (layout === 'unknown') {
+      this.reportSkip('layout-unknown')
+      this.reset()
+      return
+    }
+    const skip = this.skipReason(context, applicationPolicy)
+    if (skip) {
+      this.reportSkip(skip)
+      this.reset()
       return
     }
     const bufferedWords = [
@@ -334,13 +368,29 @@ function normalizeApplicationPolicy(
   }
 }
 
+/**
+ * Every name a user could reasonably enter for the active application.
+ *
+ * macOS reports `localizedName`, which is often the short menu-bar name
+ * ("Code"), while the name a user recognises is the installed bundle
+ * ("Visual Studio Code"). Matching only the short name silently ignored such
+ * rules, so the bundle name derived from its path is accepted as well.
+ */
+export function applicationRuleIdentifiers(
+  context: Awaited<ReturnType<ActiveApplicationProvider['getActiveApplication']>>
+): string[] {
+  const values = [context.applicationId, context.applicationName, context.executablePath]
+    .filter((value): value is string => Boolean(value))
+  const bundleName = context.executablePath?.split('/').pop()?.replace(/\.app$/iu, '')
+  if (bundleName) values.push(bundleName)
+  return values.map((value) => value.toLocaleLowerCase())
+}
+
 function applicationPolicyAllows(
   context: Awaited<ReturnType<ActiveApplicationProvider['getActiveApplication']>>,
   policy: KeyboardCorrectionApplicationPolicy
 ): boolean {
-  const identifiers = [context.applicationId, context.applicationName, context.executablePath]
-    .filter((value): value is string => Boolean(value))
-    .map((value) => value.toLocaleLowerCase())
+  const identifiers = applicationRuleIdentifiers(context)
   const matches = policy.applicationIds.some((rule) => identifiers.some((identifier) =>
     identifier === rule || (rule.includes('/') && identifier.startsWith(rule))))
   return policy.scope === 'only' ? matches : !matches

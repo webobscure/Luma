@@ -65,7 +65,7 @@ export function SettingsShell({
       <div className="sidebar-footer"><div className="privacy-mini"><span aria-hidden="true">▣</span> {t('shell.private')}</div><span>Curekey {snapshot.version}</span></div>
     </aside>
     <section className="content-area">
-      <header className="content-toolbar"><div><h1>{t(current.title)}</h1><p>{t(current.subtitle)}</p></div><div className="service-switch" aria-label={t('shell.enabled')}><span>{t('shell.enabled')}</span><i><b /></i></div></header>
+      <header className="content-toolbar"><div><h1>{t(current.title)}</h1><p>{t(current.subtitle)}</p></div></header>
       <div className="content-scroll">
         <SettingsPane id="general" active={snapshot.activePane}><GeneralSettingsPage controller={coreSettingsController} logoUrl={logoUrl} /></SettingsPane>
         <SettingsPane id="dictation" active={snapshot.activePane}><DictationSettingsPage controller={coreSettingsController} /></SettingsPane>

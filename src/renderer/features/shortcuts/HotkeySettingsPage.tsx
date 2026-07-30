@@ -6,6 +6,7 @@ import {
   modifierOnlyAcceleratorFromKeyEvent,
   singleModifierAcceleratorFromKeyEvent
 } from './accelerator-capture'
+import { acceleratorKeyLabels } from './accelerator-display'
 
 const actions = [
   ['selection.transform', 'Обработать выделенный текст', 'Process selected text'],
@@ -17,6 +18,20 @@ const actions = [
   ['insertion.repeat', 'Повторить последнюю вставку', 'Repeat last insertion'],
   ['dictation.preset', 'Диктовка с выбранным пресетом', 'Dictate with selected preset']
 ] as const
+
+function renderShortcut(accelerator: string, emptyLabel: string): React.JSX.Element {
+  const keys = acceleratorKeyLabels(accelerator)
+  if (keys.length === 0) return <span className="shortcut-capture-empty">{emptyLabel}</span>
+  return (
+    <span className="shortcut-keys">
+      {keys.map((key, index) => (
+        // Keys repeat across a combination only in malformed input, so the
+        // index keeps the list stable without inventing an identity.
+        <kbd key={`${key}-${index}`}>{key}</kbd>
+      ))}
+    </span>
+  )
+}
 
 export function HotkeySettingsPage({ client }: { client: DesktopClient }): React.JSX.Element {
   const { locale } = useI18n()
@@ -75,12 +90,12 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
   return (
     <div className="command-settings-list">
       {actions.map(([id, ru, en]) => (
-        <label className="command-setting-card" key={id}>
+        <div className="command-setting-card" key={id}>
           <div className="command-setting-copy"><strong>{tr(ru, en)}</strong><span>{id}</span></div>
-          <input
-            className={`shortcut-capture-input${capturingId === id ? ' is-capturing' : ''}`}
-            value={capturingId === id ? tr('Нажмите сочетание…', 'Press shortcut…') : bindings[id] ?? ''}
-            readOnly
+          <button
+            type="button"
+            className={`shortcut-capture${capturingId === id ? ' is-capturing' : ''}`}
+            aria-label={tr(ru, en)}
             onFocus={() => void beginCapture(id)}
             onBlur={() => void endCapture()}
             onKeyDown={(event) => {
@@ -130,13 +145,12 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
               const input = event.currentTarget
               void save(id, candidate.accelerator).finally(() => input.blur())
             }}
-            placeholder={id === 'keyboard.switch-layout'
-              ? 'Shift+Alt / Shift+Option'
-              : id === 'keyboard.correct-selection-or-word'
-                ? 'LeftOption / RightOption / CommandOrControl+…'
-                : 'CommandOrControl+Shift+…'}
-          />
-        </label>
+          >
+            {capturingId === id
+              ? <span className="shortcut-capture-hint">{tr('Нажмите сочетание…', 'Press shortcut…')}</span>
+              : renderShortcut(bindings[id] ?? '', tr('Не задано', 'Not set'))}
+          </button>
+        </div>
       ))}
       <p className="inline-message" role="status">{status}</p>
     </div>

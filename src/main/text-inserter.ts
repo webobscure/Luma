@@ -20,10 +20,10 @@ export class TextInserter {
     if (!autoPaste) return 'clipboard'
 
     if (process.platform === 'darwin') {
-      if (!systemPreferences.isTrustedAccessibilityClient(false)) {
-        systemPreferences.isTrustedAccessibilityClient(true)
-        return 'clipboard'
-      }
+      // Never prompt from an insertion attempt: the system dialog would appear
+      // for every dictation while permission is missing. The settings window
+      // owns the explicit request instead.
+      if (!systemPreferences.isTrustedAccessibilityClient(false)) return 'clipboard'
 
       await waitForClipboard()
       textInsertionInProgress = true

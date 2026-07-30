@@ -138,7 +138,7 @@ body {
 
 body[data-state='idle'] .voice-pill,
 body[data-state='error'] .voice-pill {
-  width: 30px;
+  width: 60px;
   grid-template-columns: 0 minmax(22px, 1fr) 0;
   gap: 0;
   padding-inline: 4px;
