@@ -4,26 +4,39 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_call:
+    inputs:
+      tag:
+        description: Existing tag to build and publish.
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-release-${{ github.ref }}
+  group: desktop-release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
+
+env:
+  # A tag push supplies the tag as the ref; a workflow_call supplies it as an
+  # input. Every job builds and publishes exactly this tag.
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   verify-version:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
       - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - name: Verify release tag matches package version
-        run: npm run release:verify -- "$GITHUB_REF_NAME"
+        run: npm run release:verify -- "$RELEASE_TAG"
 
   build-macos:
     needs: verify-version
@@ -31,12 +44,14 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
       - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
       - name: Require macOS signing and notarization credentials
-        if: ${{ !contains(github.ref_name, '-') }}
+        if: ${{ !contains(env.RELEASE_TAG, '-') }}
         env:
           CSC_LINK: ${{ secrets.MACOS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.MACOS_CSC_KEY_PASSWORD }}
@@ -50,7 +65,7 @@ jobs:
           test -n "$APPLE_API_ISSUER"
           test -n "$APPLE_API_KEY_P8"
       - name: Prepare App Store Connect API key
-        if: ${{ !contains(github.ref_name, '-') }}
+        if: ${{ !contains(env.RELEASE_TAG, '-') }}
         env:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
@@ -63,12 +78,12 @@ jobs:
       - run: npm run check
       - run: npm run test:e2e
       - name: Build unsigned macOS beta artifacts
-        if: ${{ contains(github.ref_name, '-') }}
+        if: ${{ contains(env.RELEASE_TAG, '-') }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run pack:mac
       - name: Build signed, notarized macOS artifacts
-        if: ${{ !contains(github.ref_name, '-') }}
+        if: ${{ !contains(env.RELEASE_TAG, '-') }}
         env:
           CSC_LINK: ${{ secrets.MACOS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.MACOS_CSC_KEY_PASSWORD }}
@@ -78,12 +93,12 @@ jobs:
       - name: Verify packaged macOS code identity
         run: npm run test:macos-signature
       - name: Verify Developer ID signature and Gatekeeper
-        if: ${{ !contains(github.ref_name, '-') }}
+        if: ${{ !contains(env.RELEASE_TAG, '-') }}
         run: |
           codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Curekey.app"
           spctl --assess --type execute --verbose=4 "release/mac-arm64/Curekey.app"
       - name: Verify notarization
-        if: ${{ !contains(github.ref_name, '-') }}
+        if: ${{ !contains(env.RELEASE_TAG, '-') }}
         run: |
           xcrun stapler validate "release/mac-arm64/Curekey.app"
       - name: Smoke-test packaged app
@@ -111,12 +126,14 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
       - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
       - name: Require Windows signing credentials
-        if: ${{ !contains(github.ref_name, '-') }}
+        if: ${{ !contains(env.RELEASE_TAG, '-') }}
         env:
           CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
@@ -130,18 +147,18 @@ jobs:
         run: node -e "require('sherpa-onnx-node'); require('uiohook-napi'); console.log('Windows native runtimes loaded')"
       - run: npm run test:e2e
       - name: Build unsigned Windows beta artifacts
-        if: ${{ contains(github.ref_name, '-') }}
+        if: ${{ contains(env.RELEASE_TAG, '-') }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run pack:win
       - name: Build signed Windows artifacts
-        if: ${{ !contains(github.ref_name, '-') }}
+        if: ${{ !contains(env.RELEASE_TAG, '-') }}
         env:
           CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
         run: npm run pack:win
       - name: Verify Authenticode signatures
-        if: ${{ !contains(github.ref_name, '-') }}
+        if: ${{ !contains(env.RELEASE_TAG, '-') }}
         shell: pwsh
         run: |
           $artifacts = Get-ChildItem -Path 'release/*-portable.exe', 'release/*-setup.exe'
@@ -185,6 +202,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
       - uses: actions/download-artifact@v7
         with:
           pattern: release-*
@@ -204,9 +223,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags=()
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" release/* \
+          if [[ "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$RELEASE_TAG" release/* \
             --verify-tag \
             --generate-notes \
-            --title "Curekey $GITHUB_REF_NAME" \
+            --title "Curekey $RELEASE_TAG" \
             "${flags[@]}"

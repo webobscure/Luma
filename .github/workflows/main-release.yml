@@ -1,0 +1,60 @@
+name: Release from main
+
+# Every code push to main publishes a downloadable prerelease. The version is
+# bumped here and the existing tag-driven pipeline does the building and
+# publishing, so both entry points stay on one implementation.
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - 'LICENSE'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: main-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.bump.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # The bump commit is pushed back to main, so start from real history.
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Bump prerelease version and tag it
+        id: bump
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Updates package.json and package-lock.json together, which
+          # release:verify checks before anything is built.
+          tag="$(npm version prerelease --preid=beta --no-git-tag-version)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          git add package.json package-lock.json
+          # [skip ci] stops this push from starting another release run.
+          git commit -m "chore(release): $tag [skip ci]"
+          git tag "$tag"
+          git push origin HEAD:main
+          git push origin "$tag"
+
+  release:
+    needs: tag
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+    secrets: inherit

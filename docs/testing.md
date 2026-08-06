@@ -86,3 +86,21 @@ text payload.
 - Unicode input in Notepad, Office, browsers, messengers and IDEs;
 - elevated target safe failure;
 - signed NSIS/portable artifacts before public release.
+
+## Releases from main
+
+A code push to `main` runs `.github/workflows/main-release.yml`. It bumps the
+prerelease version with `npm version prerelease --preid=beta`, commits the new
+`package.json` and `package-lock.json`, tags that commit, and pushes both. The
+bump commit carries `[skip ci]` so it cannot start a second release run.
+
+The tag job then calls `release.yml` through `workflow_call`, which is the same
+pipeline a manual `v*` tag push uses. Both entry points resolve the tag into
+`RELEASE_TAG` and check out that tag, so a release always builds the exact
+commit the version belongs to. Documentation-only pushes are skipped through
+`paths-ignore`.
+
+Every release produced this way is a **prerelease**, because `release.yml`
+treats a version containing `-` as unsigned. Publishing a stable version
+requires the macOS and Windows signing secrets; without them the signing guards
+in `release.yml` fail the run on purpose.
