@@ -286,3 +286,39 @@ function eventFor(character: string): UiohookKeyboardEvent {
     keycode
   }
 }
+
+describe('expanded vocabulary', () => {
+  const strokesFor = (word: string): PhysicalKeyStroke[] => {
+    const plan = createPhysicalTypingPlan(word)
+    if (!plan) throw new Error(`No typing plan for ${word}`)
+    return plan.map(({ keycode, shiftKey }) => ({ keycode, shiftKey }))
+  }
+
+  it('corrects Russian words that use the punctuation-position keys', () => {
+    // "можешь" needs ; (ж) and "люблю" needs both . (ю) and , (б). These keys
+    // are letters in the Russian layout, so a word must not stop at them.
+    for (const [word, typed] of [['можешь', 'vj;tim'], ['люблю', 'k.,k.']] as const) {
+      const correction = findLayoutCorrection(strokesFor(word), 'en', { allowSingleLetter: true })
+      expect(correction, `${word} must be corrected`).toEqual({
+        original: typed,
+        replacement: word
+      })
+    }
+  })
+
+  it('recovers developer terms typed on the Russian layout', () => {
+    for (const word of ['claude', 'codex', 'cursor', 'commit', 'docker', 'python', 'branch']) {
+      const correction = findLayoutCorrection(strokesFor(word), 'ru', { allowSingleLetter: true })
+      expect(correction?.replacement, `${word} must be recovered`).toBe(word)
+    }
+  })
+
+  it('leaves correctly typed words in both languages alone', () => {
+    for (const word of ['привет', 'спасибо', 'сегодня', 'можешь', 'люблю', 'настройки']) {
+      expect(findLayoutCorrection(strokesFor(word), 'ru', { allowSingleLetter: true }), word).toBeNull()
+    }
+    for (const word of ['hello', 'thanks', 'because', 'computer', 'settings', 'different']) {
+      expect(findLayoutCorrection(strokesFor(word), 'en', { allowSingleLetter: true }), word).toBeNull()
+    }
+  })
+})
