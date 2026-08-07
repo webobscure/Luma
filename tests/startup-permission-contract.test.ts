@@ -5,8 +5,11 @@ import { describe, expect, it } from 'vitest'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-function source(relativePath: string): Promise<string> {
-  return readFile(path.join(projectRoot, relativePath), 'utf8')
+async function source(relativePath: string): Promise<string> {
+  const contents = await readFile(path.join(projectRoot, relativePath), 'utf8')
+  // A Windows checkout uses CRLF, which would break every substring and
+  // line-order assertion below.
+  return contents.replace(/\r\n/gu, '\n')
 }
 
 /**
