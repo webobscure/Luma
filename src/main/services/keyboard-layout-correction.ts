@@ -313,11 +313,18 @@ export class KeyboardLayoutCorrectionService {
       ...this.words,
       ...(this.strokes.length > 0 ? [{ strokes: this.strokes, separator: '' }] : [])
     ]
-    const corrections = bufferedWords.map((word) =>
-      findLayoutCorrection(word.strokes, layout, {
-        allowSingleLetter: word.separator.length > 0
+    const otherLayout: SupportedKeyboardLayout = layout === 'en' ? 'ru' : 'en'
+    // Each word is judged knowing what the word before it turned out to be, so
+    // a run of Russian words makes the next one slightly easier to accept.
+    let previousLayout: SupportedKeyboardLayout | undefined
+    const corrections = bufferedWords.map((word) => {
+      const correction = findLayoutCorrection(word.strokes, layout, {
+        allowSingleLetter: word.separator.length > 0,
+        previousLayout
       })
-    )
+      previousLayout = correction ? otherLayout : layout
+      return correction
+    })
     const trailingWordNeedsCorrection = corrections.at(-1) !== null
     const hasCorrection = corrections.some((correction) => correction !== null)
     const replacement = bufferedWords.map((word, index) =>
@@ -341,9 +348,8 @@ export class KeyboardLayoutCorrectionService {
     }
     this.replacing = true
     try {
-      const targetLayout: SupportedKeyboardLayout = layout === 'en' ? 'ru' : 'en'
       await this.input.replaceRecentText(characterCount, replacement, {
-        targetLayout,
+        targetLayout: otherLayout,
         expectedProcessId: context.processId,
         keystrokes: bufferedWords.flatMap((word) => [
           ...word.strokes,

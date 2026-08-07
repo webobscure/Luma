@@ -20,6 +20,11 @@ export interface LayoutCorrection {
 
 export interface LayoutCorrectionOptions {
   allowSingleLetter?: boolean
+  /**
+   * Language the word before this one turned out to be. People write in runs,
+   * so it shifts the margin slightly rather than deciding anything.
+   */
+  previousLayout?: SupportedKeyboardLayout
 }
 
 export interface TextLayoutConversion {
@@ -149,7 +154,12 @@ function findDirectLayoutCorrection(
   const replacementScore = wordScore(replacement, otherLayout)
   const replacementKnown = dictionaryFor(otherLayout).has(replacement.toLocaleLowerCase(otherLayout))
   const originalKnown = dictionaryFor(activeLayout).has(original.toLocaleLowerCase(activeLayout))
-  const minimumAdvantage = strokes.length >= 8 ? 3 : strokes.length >= 5 ? 4 : 6
+  const lengthAdvantage = strokes.length >= 8 ? 3 : strokes.length >= 5 ? 4 : 6
+  const minimumAdvantage = lengthAdvantage + contextAdjustment(
+    options.previousLayout,
+    activeLayout,
+    otherLayout
+  )
   if (
     originalKnown ||
     (!replacementKnown && replacementScore < originalScore + minimumAdvantage)
@@ -252,6 +262,22 @@ function wordScore(word: string, layout: SupportedKeyboardLayout): number {
   if (vowels.test(lower)) score += 1
   else if (lower.length >= 4) score -= 2
   return score
+}
+
+/**
+ * Nudges the margin by the language of the preceding word. Someone mid-sentence
+ * in Russian is likely still writing Russian, but a single point cannot
+ * override the dictionary or a clear statistical verdict.
+ */
+function contextAdjustment(
+  previousLayout: SupportedKeyboardLayout | undefined,
+  activeLayout: SupportedKeyboardLayout,
+  otherLayout: SupportedKeyboardLayout
+): number {
+  if (!previousLayout) return 0
+  if (previousLayout === otherLayout) return -1
+  if (previousLayout === activeLayout) return 1
+  return 0
 }
 
 /**

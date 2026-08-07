@@ -367,3 +367,58 @@ describe('trigram plausibility', () => {
     expect(trigramPlausibility('ъъъъъъ', 'en')).toBeLessThan(-14)
   })
 })
+
+describe('previous word context', () => {
+  const strokesFor = (word: string): PhysicalKeyStroke[] => {
+    const plan = createPhysicalTypingPlan(word)
+    if (!plan) throw new Error(`No typing plan for ${word}`)
+    return plan.map(({ keycode, shiftKey }) => ({ keycode, shiftKey }))
+  }
+
+  it('cannot override a dictionary hit in either direction', () => {
+    // "hello" is English however Russian the surrounding text is.
+    for (const previousLayout of ['ru', 'en'] as const) {
+      expect(findLayoutCorrection(strokesFor('hello'), 'en', { previousLayout })).toBeNull()
+    }
+    // And a wrong-layout token is still corrected after an English word.
+    expect(findLayoutCorrection(strokesFor('привет'), 'en', { previousLayout: 'en' })?.replacement)
+      .toBe('привет')
+  })
+
+  it('shifts only the margin, so a clear verdict is unchanged', () => {
+    for (const word of ['разработчик', 'конфигурация', 'взаимодействие']) {
+      const strokes = strokesFor(word)
+      for (const previousLayout of [undefined, 'ru', 'en'] as const) {
+        expect(findLayoutCorrection(strokes, 'en', { previousLayout })?.replacement, `${word}/${previousLayout}`)
+          .toBe(word)
+      }
+    }
+  })
+
+  it('carries the resolved language across a buffered phrase', async () => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      {
+        getActiveApplication: async () => ({
+          platform: 'darwin' as const,
+          processId: 42,
+          isSecureField: false,
+          capturedAt: new Date().toISOString()
+        })
+      },
+      99
+    )
+    // "привет как дела " typed on the English layout.
+    for (const character of 'ghbdtn rfr ltkf ') service.observe(eventFor(character))
+    await vi.advanceTimersByTimeAsync(20)
+
+    expect(replaceRecentText).toHaveBeenCalledOnce()
+    expect(replaceRecentText).toHaveBeenCalledWith(
+      'ghbdtn rfr ltkf '.length,
+      'привет как дела ',
+      expect.objectContaining({ targetLayout: 'ru' })
+    )
+  })
+})
