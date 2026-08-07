@@ -222,3 +222,17 @@ Punctuation-position keys are Russian letters, so a token can convert whole
 (`djj,ot.` to `вообщею`) or as a word plus its punctuation (`вообще.`). The
 second reading wins whenever dropping the final key leaves a word the
 dictionary knows, because that is the only case where the mark was deliberate.
+
+## Key tables come from the user's own layouts
+
+Conversion between layouts assumed a US keyboard paired with ЙЦУКЕН. Anyone on
+Russian — PC, ABC-QWERTZ, Dvorak or a non-US Latin layout types keys that carry
+different letters, so every conversion built from that assumption was wrong for
+them.
+
+The helper's `keymap` command asks `UCKeyTranslate` what each key really
+produces under the installed Russian and English input sources, and the main
+process installs the answer at startup. The built-in table remains the fallback
+and is kept whenever the helper is unavailable or returns fewer than twenty
+keys shared by both layouts — a partially applied table would silently corrupt
+words, so it is rejected outright rather than merged.

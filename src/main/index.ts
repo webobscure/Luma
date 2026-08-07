@@ -94,6 +94,7 @@ import {
 } from '../shared/shortcut-defaults'
 import { MacGlobalInputMonitor } from './services/macos-global-input-monitor'
 import { resolveMacInputBinary } from './services/platform-text-input'
+import { loadMacKeyboardLayoutMap } from './services/mac-keyboard-map'
 import { AccessibilityPermissionService } from './services/accessibility-permission-service'
 import { GlobalKeyboardHookController } from './services/global-keyboard-hook'
 import { ProtectedStorageManager } from './security/protected-storage-manager'
@@ -2676,6 +2677,11 @@ registerApplicationLifecycle({
     // Spawning it during the first milliseconds of launch can leave it without
     // a usable input-source list.
     if (preferences.onboardingCompleted) prewarmKeyboardInput()
+    // Reads what the user's own layouts put on each key. The built-in US and
+    // ЙЦУКЕН table stays in place when this fails.
+    void loadMacKeyboardLayoutMap().then((installed) => {
+      if (installed) console.info('Using the native keyboard map for layout conversion')
+    })
 
     if (smokeTestMode) {
       await Promise.all([

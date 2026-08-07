@@ -120,6 +120,11 @@ struct CureVoicerInput {
                 try emitKeyboardContext()
                 return
             }
+            // Reading installed input sources needs no Accessibility either.
+            if command == "keymap" {
+                emitKeymap()
+                return
+            }
             guard AXIsProcessTrusted() else { throw InputError.accessibilityPermissionMissing }
             if command == "context" {
                 try emitContext()
@@ -315,6 +320,72 @@ private func canonicalKeycode(for keycode: CGKeyCode) -> Int? {
 
 private func emitKeyboardLayout() {
     print(currentKeyboardLayout())
+}
+
+/// The virtual keycodes that carry a letter on a standard keyboard, paired with
+/// the canonical keycode the rest of the app speaks.
+private let letterVirtualKeycodes: [CGKeyCode] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 31, 32, 33, 34,
+    35, 37, 38, 39, 40, 41, 42, 43, 45, 46, 47
+]
+
+/// Character a key produces under one input source, or nil when it produces
+/// none. Dead keys are skipped: they emit nothing on their own.
+private func character(for keycode: CGKeyCode, source: TISInputSource, shift: Bool) -> String? {
+    guard let layoutPointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else {
+        return nil
+    }
+    let layoutData = Unmanaged<CFData>.fromOpaque(layoutPointer).takeUnretainedValue() as Data
+    var deadKeyState: UInt32 = 0
+    var length = 0
+    var characters = [UniChar](repeating: 0, count: 8)
+    let modifiers: UInt32 = shift ? UInt32(shiftKey >> 8) : 0
+    let status = layoutData.withUnsafeBytes { buffer -> OSStatus in
+        guard let base = buffer.baseAddress else { return -1 }
+        return UCKeyTranslate(
+            base.assumingMemoryBound(to: UCKeyboardLayout.self),
+            UInt16(keycode),
+            UInt16(kUCKeyActionDown),
+            modifiers,
+            UInt32(LMGetKbdType()),
+            OptionBits(kUCKeyTranslateNoDeadKeysBit),
+            &deadKeyState,
+            characters.count,
+            &length,
+            &characters
+        )
+    }
+    guard status == noErr, length > 0 else { return nil }
+    return String(utf16CodeUnits: characters, count: length)
+}
+
+/// Emits the real key-to-character table for the user's installed Russian and
+/// English input sources.
+///
+/// The app otherwise assumes a US layout paired with ЙЦУКЕН. Anyone on
+/// Russian — PC, ABC-QWERTZ, Dvorak or a non-US Latin layout types keys that
+/// produce different letters, and every conversion built from the assumed
+/// table would be wrong. `UCKeyTranslate` reports what the keys actually do.
+private func emitKeymap() {
+    var result: [String: [String: [String]]] = [:]
+    for layout in ["en", "ru"] {
+        guard let source = keyboardInputSources(for: layout).first else { continue }
+        var table: [String: [String]] = [:]
+        for virtualKeycode in letterVirtualKeycodes {
+            guard
+                let canonical = canonicalKeycode(for: virtualKeycode),
+                let plain = character(for: virtualKeycode, source: source, shift: false)
+            else { continue }
+            let shifted = character(for: virtualKeycode, source: source, shift: true) ?? plain
+            table[String(canonical)] = [plain, shifted]
+        }
+        if !table.isEmpty { result[layout] = table }
+    }
+    guard
+        let data = try? JSONSerialization.data(withJSONObject: result),
+        let output = String(data: data, encoding: .utf8)
+    else { return }
+    print(output)
 }
 
 private func serveRequests() {

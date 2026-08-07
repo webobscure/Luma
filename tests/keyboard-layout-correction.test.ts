@@ -5,6 +5,9 @@ import {
   convertTextKeyboardLayout,
   findLayoutCorrection,
   wordForLayout,
+  installKeyboardLayoutMap,
+  resetKeyboardLayoutMap,
+  type KeyboardLayoutMap,
   type PhysicalKeyStroke
 } from '../src/modules/keyboard-layout/layout-correction'
 import { KeyboardLayoutCorrectionService } from '../src/main/services/keyboard-layout-correction'
@@ -420,5 +423,57 @@ describe('previous word context', () => {
       'привет как дела ',
       expect.objectContaining({ targetLayout: 'ru' })
     )
+  })
+})
+
+describe('installed keyboard layout map', () => {
+  afterEach(() => {
+    resetKeyboardLayoutMap()
+  })
+
+  const usAndJcuken = (): KeyboardLayoutMap => ({
+    en: Object.fromEntries(Object.entries({
+      16: ['q', 'Q'], 17: ['w', 'W'], 18: ['e', 'E'], 19: ['r', 'R'], 20: ['t', 'T'],
+      21: ['y', 'Y'], 22: ['u', 'U'], 23: ['i', 'I'], 24: ['o', 'O'], 25: ['p', 'P'],
+      30: ['a', 'A'], 31: ['s', 'S'], 32: ['d', 'D'], 33: ['f', 'F'], 34: ['g', 'G'],
+      35: ['h', 'H'], 36: ['j', 'J'], 37: ['k', 'K'], 38: ['l', 'L'], 44: ['z', 'Z'],
+      45: ['x', 'X'], 46: ['c', 'C'], 47: ['v', 'V'], 48: ['b', 'B'], 49: ['n', 'N'],
+      50: ['m', 'M']
+    })),
+    ru: Object.fromEntries(Object.entries({
+      16: ['й', 'Й'], 17: ['ц', 'Ц'], 18: ['у', 'У'], 19: ['к', 'К'], 20: ['е', 'Е'],
+      21: ['н', 'Н'], 22: ['г', 'Г'], 23: ['ш', 'Ш'], 24: ['щ', 'Щ'], 25: ['з', 'З'],
+      30: ['ф', 'Ф'], 31: ['ы', 'Ы'], 32: ['в', 'В'], 33: ['а', 'А'], 34: ['п', 'П'],
+      35: ['р', 'Р'], 36: ['о', 'О'], 37: ['л', 'Л'], 38: ['д', 'Д'], 44: ['я', 'Я'],
+      45: ['ч', 'Ч'], 46: ['с', 'С'], 47: ['м', 'М'], 48: ['и', 'И'], 49: ['т', 'Т'],
+      50: ['ь', 'Ь']
+    }))
+  })
+
+  it('converts through the installed table rather than the built-in one', () => {
+    const swapped = usAndJcuken()
+    // A layout that puts "ы" where ЙЦУКЕН puts "ф".
+    const russian = { ...swapped.ru, 30: ['ы', 'Ы'], 31: ['ф', 'Ф'] }
+    expect(installKeyboardLayoutMap({ en: swapped.en, ru: russian })).toBe(true)
+
+    expect(wordForLayout([{ keycode: 30, shiftKey: false }], 'ru')).toBe('ы')
+    expect(wordForLayout([{ keycode: 31, shiftKey: false }], 'ru')).toBe('ф')
+  })
+
+  it('rejects an incomplete map instead of half-applying it', () => {
+    const before = wordForLayout([{ keycode: 30, shiftKey: false }], 'ru')
+    expect(installKeyboardLayoutMap({ en: { 30: ['a', 'A'] }, ru: { 30: ['ф', 'Ф'] } })).toBe(false)
+    expect(wordForLayout([{ keycode: 30, shiftKey: false }], 'ru')).toBe(before)
+  })
+
+  it('keeps correcting words after a map is installed', () => {
+    expect(installKeyboardLayoutMap(usAndJcuken())).toBe(true)
+    expect(findLayoutCorrection(physicalWord('ghbdtn', false), 'en')?.replacement).toBe('привет')
+  })
+
+  it('restores the built-in table on reset', () => {
+    installKeyboardLayoutMap({ ...usAndJcuken(), ru: { ...usAndJcuken().ru, 30: ['ы', 'Ы'] } })
+    resetKeyboardLayoutMap()
+    expect(wordForLayout([{ keycode: 30, shiftKey: false }], 'ru')).toBe('ф')
   })
 })

@@ -69,9 +69,64 @@ const englishSymbolKeys: Readonly<Record<string, PhysicalKeyStroke>> = {
   '0': { keycode: 11, shiftKey: false }, ')': { keycode: 11, shiftKey: true }
 }
 
-const englishToRussianCharacters = createLayoutCharacterMap('en', 'ru')
-const russianToEnglishCharacters = createLayoutCharacterMap('ru', 'en')
+/** What one physical key produces in one layout: unshifted, then shifted. */
+type KeyCharacters = readonly [string, string]
+type LayoutKeyTable = Readonly<Record<number, KeyCharacters>>
+
+export type KeyboardLayoutMap = Readonly<
+  Partial<Record<SupportedKeyboardLayout, Readonly<Record<string, readonly string[]>>>>
+>
+
+function defaultKeyTables(): Record<SupportedKeyboardLayout, LayoutKeyTable> {
+  const en: Record<number, KeyCharacters> = {}
+  const ru: Record<number, KeyCharacters> = {}
+  for (const [rawKeycode, pair] of Object.entries(physicalLetters)) {
+    const keycode = Number(rawKeycode)
+    en[keycode] = [pair[0], shiftedCharacters.en?.[keycode] ?? pair[0].toLocaleUpperCase('en')]
+    ru[keycode] = [pair[1], pair[1].toLocaleUpperCase('ru')]
+  }
+  return { en, ru }
+}
+
+let keyTables = defaultKeyTables()
+let englishToRussianCharacters = createLayoutCharacterMap('en', 'ru')
+let russianToEnglishCharacters = createLayoutCharacterMap('ru', 'en')
 const englishPunctuationKeycodes = new Set([39, 40, 41, 26, 27, 51, 52])
+
+/**
+ * Replaces the assumed US/ЙЦУКЕН table with what the user's installed input
+ * sources actually produce, as reported by the macOS helper.
+ *
+ * A layout such as Russian — PC, ABC-QWERTZ or Dvorak puts different letters on
+ * the same keys, and every conversion built from the assumed table would be
+ * wrong. The map is rejected rather than half-applied when it looks incomplete,
+ * because a partial table would silently corrupt words.
+ */
+export function installKeyboardLayoutMap(map: KeyboardLayoutMap): boolean {
+  const next: Record<SupportedKeyboardLayout, Record<number, KeyCharacters>> = { en: {}, ru: {} }
+  for (const layout of ['en', 'ru'] as const) {
+    for (const [rawKeycode, characters] of Object.entries(map[layout] ?? {})) {
+      const keycode = Number(rawKeycode)
+      const plain = characters[0]
+      if (!Number.isInteger(keycode) || typeof plain !== 'string' || plain.length === 0) continue
+      next[layout][keycode] = [plain, characters[1] ?? plain]
+    }
+  }
+  const shared = Object.keys(next.en).filter((keycode) => next.ru[Number(keycode)] !== undefined)
+  if (shared.length < 20) return false
+
+  keyTables = next
+  englishToRussianCharacters = createLayoutCharacterMap('en', 'ru')
+  russianToEnglishCharacters = createLayoutCharacterMap('ru', 'en')
+  return true
+}
+
+/** Restores the built-in table. Used when the helper is unavailable. */
+export function resetKeyboardLayoutMap(): void {
+  keyTables = defaultKeyTables()
+  englishToRussianCharacters = createLayoutCharacterMap('en', 'ru')
+  russianToEnglishCharacters = createLayoutCharacterMap('ru', 'en')
+}
 
 const englishWords = new Set([...commonEnglishWords, ...technicalEnglishWords])
 const russianWords = commonRussianWords
@@ -81,20 +136,17 @@ const russianWords = commonRussianWords
 const DICTIONARY_SCORE = 12
 
 export function isLetterKey(keycode: number): boolean {
-  return physicalLetters[keycode] !== undefined
+  return keyTables.en[keycode] !== undefined
 }
 
 export function wordForLayout(
   strokes: readonly PhysicalKeyStroke[],
   layout: SupportedKeyboardLayout
 ): string {
-  const index = layout === 'en' ? 0 : 1
   return strokes.map((stroke) => {
-    const pair = physicalLetters[stroke.keycode]
-    if (!pair) return ''
-    const character = pair[index]
-    if (!stroke.shiftKey) return character
-    return shiftedCharacters[layout]?.[stroke.keycode] ?? character.toLocaleUpperCase(layout)
+    const characters = keyTables[layout][stroke.keycode]
+    if (!characters) return ''
+    return characters[stroke.shiftKey ? 1 : 0]
   }).join('')
 }
 
@@ -211,22 +263,13 @@ function createLayoutCharacterMap(
   targetLayout: SupportedKeyboardLayout
 ): Readonly<Record<string, string>> {
   const result: Record<string, string> = {}
-  const sourceIndex = sourceLayout === 'en' ? 0 : 1
-  const targetIndex = targetLayout === 'en' ? 0 : 1
-  for (const [rawKeycode, pair] of Object.entries(physicalLetters)) {
+  for (const rawKeycode of Object.keys(keyTables[sourceLayout])) {
     const keycode = Number(rawKeycode)
-    const source = pair[sourceIndex]
-    const target = pair[targetIndex]
-    result[source] = target
-    const uppercaseSource = source.toLocaleUpperCase(sourceLayout)
-    if (uppercaseSource !== source) {
-      result[uppercaseSource] = target.toLocaleUpperCase(targetLayout)
-    }
-    const shiftedSource = shiftedCharacters[sourceLayout]?.[keycode]
-      ?? source.toLocaleUpperCase(sourceLayout)
-    const shiftedTarget = shiftedCharacters[targetLayout]?.[keycode]
-      ?? target.toLocaleUpperCase(targetLayout)
-    result[shiftedSource] = shiftedTarget
+    const source = keyTables[sourceLayout][keycode]
+    const target = keyTables[targetLayout][keycode]
+    if (!source || !target) continue
+    result[source[0]] = target[0]
+    result[source[1]] = target[1]
   }
   return result
 }
@@ -243,13 +286,12 @@ function physicalStrokeForCharacter(
     const symbol = englishSymbolKeys[character]
     if (symbol) return symbol
   }
-  const index = layout === 'en' ? 0 : 1
-  for (const [rawKeycode, pair] of Object.entries(physicalLetters)) {
+  for (const rawKeycode of Object.keys(keyTables[layout])) {
     const keycode = Number(rawKeycode)
-    if (pair[index] === character) return { keycode, shiftKey: false }
-    const shifted = shiftedCharacters[layout]?.[keycode]
-      ?? pair[index].toLocaleUpperCase(layout)
-    if (shifted === character) return { keycode, shiftKey: true }
+    const characters = keyTables[layout][keycode]
+    if (!characters) continue
+    if (characters[0] === character) return { keycode, shiftKey: false }
+    if (characters[1] === character) return { keycode, shiftKey: true }
   }
   return null
 }
