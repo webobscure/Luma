@@ -376,16 +376,10 @@ function showOnboarding(firstRun = false, step?: number): void {
 const PERMISSIONS_STEP = 2
 
 /**
- * True when a feature the user already turned on cannot run without a
- * permission macOS has not granted. An unsigned build loses its Accessibility
- * grant on every update, so this is the normal state after upgrading rather
- * than a first-run condition.
+ * Whether the main process wants the setup flow opened. It owns the decision so
+ * the two sides cannot drift over which permissions a mode actually needs.
  */
-function permissionSetupRequired(): boolean {
-  return appPlatform === 'darwin' &&
-    preferences.productMode !== 'dictation' &&
-    !globalInputAvailable
-}
+let permissionSetupRequired = false
 
 function renderOnboardingPermissions(): void {
   onboardingController.update({
@@ -759,6 +753,7 @@ if (api) {
     document.body.dataset.platform = info.platform
     appPlatform = info.platform
     globalInputAvailable = info.globalInputAvailable
+    permissionSetupRequired = info.permissionSetupRequired ?? false
     coreSettingsController.update({
       platform: info.platform,
       globalInputAvailable: info.globalInputAvailable
@@ -784,7 +779,7 @@ if (api) {
     renderOnboardingPermissions()
     void populateMicrophones()
     if (!preferences.onboardingCompleted) showOnboarding(true)
-    else if (permissionSetupRequired()) showOnboarding(false, PERMISSIONS_STEP)
+    else if (permissionSetupRequired) showOnboarding(false, PERMISSIONS_STEP)
     else onboardingController.hide()
   })
     .catch(showError)

@@ -248,6 +248,8 @@ export interface AppInfo {
   overlayPlacement: OverlayPlacement
   preferences: AppPreferences
   globalInputAvailable: boolean
+  /** A feature the user enabled cannot run without a permission macOS withholds. */
+  permissionSetupRequired?: boolean
   vocabulary: string[]
   history: DictationHistoryItem[]
   smartCorrection: SmartCorrectionStatus

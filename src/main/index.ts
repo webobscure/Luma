@@ -95,6 +95,7 @@ import {
 import { MacGlobalInputMonitor } from './services/macos-global-input-monitor'
 import { resolveMacInputBinary } from './services/platform-text-input'
 import { loadMacKeyboardLayoutMap } from './services/mac-keyboard-map'
+import { PermissionSetupState } from './services/permission-setup-state'
 import { AccessibilityPermissionService } from './services/accessibility-permission-service'
 import { GlobalKeyboardHookController } from './services/global-keyboard-hook'
 import { ProtectedStorageManager } from './security/protected-storage-manager'
@@ -214,6 +215,7 @@ let clipboardHistory: ClipboardHistoryItem[] = []
 let localDatabase: LocalDatabase | null = null
 let secretVault: SecretVault | null = null
 let protectedStorageManager: ProtectedStorageManager | null = null
+let permissionSetup: PermissionSetupState | null = null
 const updateService = new SignedUpdateService(
   electronUpdater.autoUpdater,
   async () => app.isPackaged && isCurrentApplicationSigned(),
@@ -538,6 +540,7 @@ function registerIpc(): void {
       overlayPlacement,
       preferences,
       globalInputAvailable: isGlobalInputAvailable(),
+      permissionSetupRequired: permissionSetupRequired(),
       vocabulary,
       history,
       smartCorrection: smartCorrectionService.status,
@@ -1681,8 +1684,20 @@ function stopAccessibilityPermissionMonitor(): void {
  * that is missing. Used to decide whether the setup window opens by itself.
  */
 function permissionSetupRequired(): boolean {
-  if (process.platform !== 'darwin') return false
-  return requiresKeyboardHook(preferences) && !accessibilityPermission.isGranted()
+  if (requiresKeyboardHook(preferences) && !isGlobalInputAvailable()) return true
+  return microphoneSetupRequired()
+}
+
+/**
+ * True only when the microphone was never asked for. A refusal is a decision,
+ * and reopening the window over it every launch is exactly the nagging the
+ * permission handling is meant to avoid; settings and diagnostics still show
+ * the denied state.
+ */
+function microphoneSetupRequired(): boolean {
+  if (process.platform !== 'darwin' && process.platform !== 'win32') return false
+  if (!productModeHasDictation(preferences.productMode)) return false
+  return systemPreferences.getMediaAccessStatus('microphone') === 'not-determined'
 }
 
 function requiresKeyboardHook(nextPreferences: AppPreferences): boolean {
@@ -2640,6 +2655,9 @@ registerApplicationLifecycle({
       decryptString: (value) => safeStorage.decryptString(value)
     })
     secretVault = protectedStorageManager.createVault(path.join(app.getPath('userData'), 'secrets'))
+    permissionSetup = new PermissionSetupState(
+      path.join(app.getPath('userData'), 'permission-setup.json')
+    )
     applyVoiceCommandPreferences()
 
     logStartupStage('registering-ipc')
@@ -2697,7 +2715,22 @@ registerApplicationLifecycle({
     // cannot run for want of a permission. An unsigned build loses its
     // Accessibility grant on every update, and leaving the window closed made
     // the app look broken with the explanation buried two panes deep.
-    if (!preferences.onboardingCompleted || permissionSetupRequired()) {
+    // Offered once per version: a trust check cannot tell a refusal from a
+    // permission never asked for, and an unsigned build loses its grant exactly
+    // when the version changes.
+    const setupNeeded = permissionSetupRequired()
+    const offerSetup = setupNeeded && await (permissionSetup?.shouldOffer(app.getVersion()) ?? false)
+    // Permission states only; nothing about what the user types or records.
+    console.info('Curekey permission state', {
+      globalInput: isGlobalInputAvailable(),
+      microphone: process.platform === 'darwin' || process.platform === 'win32'
+        ? systemPreferences.getMediaAccessStatus('microphone')
+        : 'unknown',
+      setupNeeded,
+      offerSetup
+    })
+    if (!preferences.onboardingCompleted || offerSetup) {
+      if (offerSetup) void permissionSetup?.record(app.getVersion())
       const onboardingWindow = mainWindow
       onboardingWindow.once('ready-to-show', () => {
         if (onboardingWindow.isDestroyed()) return

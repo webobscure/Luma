@@ -41,6 +41,7 @@
     "src/main/storage/**/*.ts",
     "src/main/services/signed-update-service.ts",
     "src/main/services/accessibility-permission-service.ts",
+    "src/main/services/permission-setup-state.ts",
     "src/main/services/mac-application-context.ts",
     "src/main/services/global-keyboard-hook.ts",
     "src/main/services/keyboard-layout-correction.ts",
