@@ -130,50 +130,50 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     const correctionShortcut = page
       .locator('#hotkeysReactRoot .command-setting-card')
       .filter({ hasText: 'Fix layout of word or selection' })
-      .locator('input')
+      .locator('.shortcut-capture')
     await correctionShortcut.click()
-    await correctionShortcut.evaluate((input) => {
-      input.dispatchEvent(new KeyboardEvent('keydown', {
+    await correctionShortcut.evaluate((element) => {
+      element.dispatchEvent(new KeyboardEvent('keydown', {
         altKey: true,
         bubbles: true,
         code: 'AltRight',
         key: 'Alt'
       }))
-      input.dispatchEvent(new KeyboardEvent('keyup', {
+      element.dispatchEvent(new KeyboardEvent('keyup', {
         bubbles: true,
         code: 'AltRight',
         key: 'Alt'
       }))
     })
-    await expect(correctionShortcut).toHaveValue('RightOption')
+    await expect(correctionShortcut).toHaveAttribute('data-accelerator', 'RightOption')
     await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then(
       (info) => info.preferences.shortcutBindings['keyboard.correct-selection-or-word']
     ))).toBe('RightOption')
     const presetDictationShortcut = page
       .locator('#hotkeysReactRoot .command-setting-card')
       .filter({ hasText: 'Dictate with selected preset' })
-      .locator('input')
-    await expect(presetDictationShortcut).toHaveValue('')
+      .locator('.shortcut-capture')
+    await expect(presetDictationShortcut).toHaveAttribute('data-accelerator', '')
     const layoutShortcut = page
       .locator('#hotkeysReactRoot .command-setting-card')
       .filter({ hasText: 'Switch keyboard layout' })
-      .locator('input')
+      .locator('.shortcut-capture')
     await layoutShortcut.click()
-    await expect(layoutShortcut).toHaveValue('Press shortcut…')
+    await expect(layoutShortcut).toContainText('Press shortcut…')
     await layoutShortcut.press('Alt+Space')
-    await expect(layoutShortcut).toHaveValue('Alt+Space')
+    await expect(layoutShortcut).toHaveAttribute('data-accelerator', 'Alt+Space')
     await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then(
       (info) => info.preferences.shortcutBindings['keyboard.switch-layout']
     ))).toBe('Alt+Space')
     await layoutShortcut.click()
-    await layoutShortcut.evaluate((input) => {
-      input.dispatchEvent(new KeyboardEvent('keydown', {
+    await layoutShortcut.evaluate((element) => {
+      element.dispatchEvent(new KeyboardEvent('keydown', {
         bubbles: true,
         code: 'ShiftLeft',
         key: 'Shift',
         shiftKey: true
       }))
-      input.dispatchEvent(new KeyboardEvent('keydown', {
+      element.dispatchEvent(new KeyboardEvent('keydown', {
         altKey: true,
         bubbles: true,
         code: 'AltLeft',
@@ -181,7 +181,7 @@ test('launches hardened settings UI and exposes only the typed preload surface',
         shiftKey: true
       }))
     })
-    await expect(layoutShortcut).toHaveValue('Shift+Alt')
+    await expect(layoutShortcut).toHaveAttribute('data-accelerator', 'Shift+Alt')
     await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then(
       (info) => info.preferences.shortcutBindings['keyboard.switch-layout']
     ))).toBe('Shift+Alt')

@@ -96,6 +96,9 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
             type="button"
             className={`shortcut-capture${capturingId === id ? ' is-capturing' : ''}`}
             aria-label={tr(ru, en)}
+            // The rendered keycaps are platform-specific glyphs; this keeps the
+            // stored accelerator readable for tests and support reports.
+            data-accelerator={bindings[id] ?? ''}
             onFocus={() => void beginCapture(id)}
             onBlur={() => void endCapture()}
             onKeyDown={(event) => {
