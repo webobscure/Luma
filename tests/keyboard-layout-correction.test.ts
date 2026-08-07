@@ -8,6 +8,8 @@ import {
   type PhysicalKeyStroke
 } from '../src/modules/keyboard-layout/layout-correction'
 import { KeyboardLayoutCorrectionService } from '../src/main/services/keyboard-layout-correction'
+import { trigramPlausibility } from '../src/modules/keyboard-layout/trigram-model'
+import { commonRussianWords } from '../src/modules/keyboard-layout/common-language-words'
 
 const keycodes: Readonly<Record<string, number>> = {
   q: 16, w: 17, e: 18, r: 19, t: 20, y: 21, u: 22, i: 23, o: 24, p: 25,
@@ -320,5 +322,48 @@ describe('expanded vocabulary', () => {
     for (const word of ['hello', 'thanks', 'because', 'computer', 'settings', 'different']) {
       expect(findLayoutCorrection(strokesFor(word), 'en', { allowSingleLetter: true }), word).toBeNull()
     }
+  })
+})
+
+describe('trigram plausibility', () => {
+  const strokesFor = (word: string): PhysicalKeyStroke[] => {
+    const plan = createPhysicalTypingPlan(word)
+    if (!plan) throw new Error(`No typing plan for ${word}`)
+    return plan.map(({ keycode, shiftKey }) => ({ keycode, shiftKey }))
+  }
+
+  it('recovers Russian words that no dictionary entry covers', () => {
+    for (const word of [
+      'разработчик', 'конфигурация', 'пользовательский', 'обстоятельство',
+      'взаимодействие', 'характеристика', 'последовательность'
+    ]) {
+      expect(commonRussianWords.has(word), `${word} must stay out of the dictionary`).toBe(false)
+      expect(findLayoutCorrection(strokesFor(word), 'en', { allowSingleLetter: true })?.replacement, word)
+        .toBe(word)
+    }
+  })
+
+  it('scores real words far above wrong-layout tokens', () => {
+    // "привет" typed on the English layout reads "ghbdtn", which no English
+    // text produces. The gap is what the decision margin is measured against.
+    expect(trigramPlausibility('привет', 'ru')).toBeGreaterThan(-9)
+    expect(trigramPlausibility('ghbdtn', 'en')).toBeLessThan(-11)
+    expect(trigramPlausibility('hello', 'en')).toBeGreaterThan(-9)
+    expect(trigramPlausibility('руддщ', 'ru')).toBeLessThan(-11)
+  })
+
+  it('leaves text alone when neither reading is plausible', () => {
+    // Keyboard mashing must not be rewritten in either direction.
+    for (const noise of ['фывапр', 'йцукен', 'asdfgh', 'qwerty']) {
+      const strokes = strokesFor(noise)
+      const asRussian = findLayoutCorrection(strokes, 'ru', { allowSingleLetter: true })
+      expect(asRussian?.replacement ?? null, `${noise} on the Russian layout`).toBeNull()
+    }
+  })
+
+  it('treats an unseen sequence as the corpus floor rather than a free pass', () => {
+    // Latin letters have no Russian trigrams at all, so the score must sink.
+    expect(trigramPlausibility('zzzzzz', 'ru')).toBeLessThan(-14)
+    expect(trigramPlausibility('ъъъъъъ', 'en')).toBeLessThan(-14)
   })
 })

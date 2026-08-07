@@ -1,4 +1,5 @@
 import { technicalEnglishWords } from './technical-dictionary'
+import { trigramPlausibility } from './trigram-model'
 import { commonEnglishWords, commonRussianWords } from './common-language-words'
 
 export type SupportedKeyboardLayout = 'en' | 'ru'
@@ -70,11 +71,9 @@ const englishPunctuationKeycodes = new Set([39, 40, 41, 26, 27, 51, 52])
 const englishWords = new Set([...commonEnglishWords, ...technicalEnglishWords])
 const russianWords = commonRussianWords
 
-const englishNgrams = ['th', 'he', 'in', 'er', 'an', 're', 'on', 'at', 'en', 'nd', 'ti', 'es', 'or', 'te', 'of']
-const russianNgrams = [
-  'ст', 'но', 'ен', 'то', 'на', 'ов', 'ни', 'ра', 'во', 'ко', 'пр', 'по', 'ет', 'ть', 'ог',
-  'ка', 'ал', 'ча', 'ск', 'ро', 'от', 'ла', 'ли', 'ре', 'бо'
-]
+// A word that is in the dictionary is decided on that alone; this only has to
+// separate a plausible unknown word from a wrong-layout token.
+const DICTIONARY_SCORE = 12
 
 export function isLetterKey(keycode: number): boolean {
   return physicalLetters[keycode] !== undefined
@@ -99,30 +98,41 @@ export function findLayoutCorrection(
   activeLayout: SupportedKeyboardLayout,
   options: LayoutCorrectionOptions = {}
 ): LayoutCorrection | null {
+  // Punctuation-position keys are also Russian letters, so `djj,ot.` converts
+  // as a whole to the pronounceable `вообщею`. When dropping that final key
+  // leaves a word the dictionary knows, the user typed punctuation instead:
+  // prefer `вообще.` and keep the mark.
+  const withPunctuation = findTrailingPunctuationCorrection(strokes, activeLayout, options)
+  if (withPunctuation?.prefixKnown) return withPunctuation.correction
+
   const direct = findDirectLayoutCorrection(strokes, activeLayout, options)
   if (direct) return direct
+  return withPunctuation?.correction ?? null
+}
 
-  // Punctuation-position keys are also Russian letters. Prefer conversion of
-  // the complete token; if that is invalid but its prefix is a known word,
-  // preserve the final punctuation (`djj,ot.` -> `вообще.`).
-  if (activeLayout === 'en' && strokes.length > 1) {
-    const trailing = strokes.at(-1)
-    if (trailing && isEnglishPunctuationStroke(trailing)) {
-      const prefixCorrection = findDirectLayoutCorrection(
-        strokes.slice(0, -1),
-        activeLayout,
-        options
-      )
-      if (prefixCorrection) {
-        const punctuation = wordForLayout([trailing], activeLayout)
-        return {
-          original: prefixCorrection.original + punctuation,
-          replacement: prefixCorrection.replacement + punctuation
-        }
-      }
-    }
+function findTrailingPunctuationCorrection(
+  strokes: readonly PhysicalKeyStroke[],
+  activeLayout: SupportedKeyboardLayout,
+  options: LayoutCorrectionOptions
+): { correction: LayoutCorrection; prefixKnown: boolean } | null {
+  if (activeLayout !== 'en' || strokes.length <= 1) return null
+  const trailing = strokes.at(-1)
+  if (!trailing || !isEnglishPunctuationStroke(trailing)) return null
+  const prefixCorrection = findDirectLayoutCorrection(
+    strokes.slice(0, -1),
+    activeLayout,
+    options
+  )
+  if (!prefixCorrection) return null
+  const punctuation = wordForLayout([trailing], activeLayout)
+  return {
+    correction: {
+      original: prefixCorrection.original + punctuation,
+      replacement: prefixCorrection.replacement + punctuation
+    },
+    prefixKnown: dictionaryFor(activeLayout === 'en' ? 'ru' : 'en')
+      .has(prefixCorrection.replacement.toLocaleLowerCase('ru'))
   }
-  return null
 }
 
 function findDirectLayoutCorrection(
@@ -236,14 +246,21 @@ function physicalStrokeForCharacter(
 
 function wordScore(word: string, layout: SupportedKeyboardLayout): number {
   const lower = word.toLocaleLowerCase(layout)
-  let score = dictionaryFor(layout).has(lower) ? 12 : 0
-  for (const ngram of layout === 'en' ? englishNgrams : russianNgrams) {
-    if (lower.includes(ngram)) score += 2
-  }
+  let score = dictionaryFor(layout).has(lower) ? DICTIONARY_SCORE : 0
+  score += plausibilityBonus(trigramPlausibility(lower, layout))
   const vowels = layout === 'en' ? /[aeiouy]/gu : /[аеёиоуыэюя]/gu
   if (vowels.test(lower)) score += 1
   else if (lower.length >= 4) score -= 2
   return score
+}
+
+/**
+ * Maps an average trigram log-probability onto the same scale the decision
+ * margins use. A natural word sits near -7 and scores about 8; a wrong-layout
+ * token sits near -12 and scores about 0.
+ */
+function plausibilityBonus(plausibility: number): number {
+  return Math.max(-6, Math.min(10, (plausibility + 12) * 1.5))
 }
 
 function dictionaryFor(layout: SupportedKeyboardLayout): ReadonlySet<string> {

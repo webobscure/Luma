@@ -199,3 +199,26 @@ must accept absent keys. A schema that required them rejected every response,
 which the correction service could only interpret as "focus unknown" and fail
 closed — disabling correction entirely while looking like a permission problem.
 `isSecureField` stays mandatory: a response without it is still rejected.
+
+## Deciding which layout a word belongs to
+
+A typed word is judged by three things in order: the dictionaries in
+`common-language-words.ts` and `technical-dictionary.ts`, the character-trigram
+tables in `trigrams-ru.json` and `trigrams-en.json`, and a margin that scales
+with word length. A dictionary hit on the typed form settles the question and
+no conversion happens.
+
+The trigram tables carry an average log-probability per three-character
+sequence, padded with spaces so word beginnings and endings count. A natural
+word scores near -7 and a wrong-layout token near -12, which is what lets the
+correction work for words no dictionary lists — `разработчик`,
+`взаимодействие` and the like are recovered on statistics alone.
+
+`scripts/build-trigram-tables.mjs` regenerates the tables from any corpus in
+the Leipzig Corpora Collection sentence format. Only relative letter-sequence
+frequencies are stored; no corpus text is copied into the repository.
+
+Punctuation-position keys are Russian letters, so a token can convert whole
+(`djj,ot.` to `вообщею`) or as a word plus its punctuation (`вообще.`). The
+second reading wins whenever dropping the final key leaves a word the
+dictionary knows, because that is the only case where the mark was deliberate.
