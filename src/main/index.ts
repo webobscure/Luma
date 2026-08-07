@@ -354,8 +354,13 @@ function createWindow(): BrowserWindow {
     }
   })
 
+  // The Dock icon exists only while a window does, so it follows both.
+  window.on('hide', updateDockVisibility)
+  window.on('show', updateDockVisibility)
+
   window.on('closed', () => {
     if (mainWindow === window) mainWindow = null
+    updateDockVisibility()
   })
 
   hardenWindow(window, rendererPolicy)
@@ -1671,6 +1676,15 @@ function stopAccessibilityPermissionMonitor(): void {
   accessibilityPermission.stopWatching()
 }
 
+/**
+ * True when something the user already switched on needs a macOS permission
+ * that is missing. Used to decide whether the setup window opens by itself.
+ */
+function permissionSetupRequired(): boolean {
+  if (process.platform !== 'darwin') return false
+  return requiresKeyboardHook(preferences) && !accessibilityPermission.isGranted()
+}
+
 function requiresKeyboardHook(nextPreferences: AppPreferences): boolean {
   return productModeHasKeyboardCorrection(nextPreferences.productMode) || (
     productModeHasDictation(nextPreferences.productMode) &&
@@ -2497,6 +2511,19 @@ async function addClipboardHistoryItem(
   clipboardHistory = localDatabase?.listClipboardHistory(preferences.clipboardRetentionDays) ?? [item, ...clipboardHistory].slice(0, 100)
 }
 
+/**
+ * Curekey lives in the menu bar, so it hides its Dock icon. While a window is
+ * open that costs the user Cmd+Tab and Mission Control: switching to another
+ * app left settings unreachable except through the tray. The icon is therefore
+ * shown for as long as a window is.
+ */
+function updateDockVisibility(): void {
+  if (process.platform !== 'darwin') return
+  const windowVisible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible())
+  if (windowVisible) void app.dock?.show()
+  else app.dock?.hide()
+}
+
 function showWindow(pane?: string): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
     const replacement = createWindow()
@@ -2505,6 +2532,7 @@ function showWindow(pane?: string): void {
       if (replacement.isDestroyed()) return
       replacement.show()
       replacement.focus()
+      updateDockVisibility()
       if (pane) replacement.webContents.send(IPC.settingsNavigate, pane)
     })
     return
@@ -2516,6 +2544,7 @@ function showWindow(pane?: string): void {
       if (window.isDestroyed()) return
       window.show()
       window.focus()
+      updateDockVisibility()
       if (pane) window.webContents.send(IPC.settingsNavigate, pane)
     })
     return
@@ -2523,6 +2552,7 @@ function showWindow(pane?: string): void {
 
   window.show()
   window.focus()
+  updateDockVisibility()
   if (pane) window.webContents.send(IPC.settingsNavigate, pane)
 }
 
@@ -2663,12 +2693,17 @@ registerApplicationLifecycle({
     await asrEngine.refreshStatus?.()
     logStartupStage('creating-windows')
     mainWindow = createWindow()
-    if (!preferences.onboardingCompleted) {
+    // Open on first run, and again whenever a feature the user already enabled
+    // cannot run for want of a permission. An unsigned build loses its
+    // Accessibility grant on every update, and leaving the window closed made
+    // the app look broken with the explanation buried two panes deep.
+    if (!preferences.onboardingCompleted || permissionSetupRequired()) {
       const onboardingWindow = mainWindow
       onboardingWindow.once('ready-to-show', () => {
         if (onboardingWindow.isDestroyed()) return
         onboardingWindow.show()
         onboardingWindow.focus()
+        updateDockVisibility()
       })
     }
     overlayWindow = createOverlayWindow()
@@ -2707,6 +2742,10 @@ registerApplicationLifecycle({
         })
       }
     }
+
+    // Clicking the Dock icon must reopen settings; without this the icon is
+    // present while a window is open but does nothing once it is hidden.
+    app.on('activate', () => showWindow())
 
     logStartupStage('ready')
   },

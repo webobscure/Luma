@@ -354,7 +354,12 @@ function renderOnboardingModelStatus(): void {
   onboardingController.update({ asrStatus })
 }
 
-function showOnboarding(firstRun = false): void {
+/**
+ * Opens the setup flow. `step` jumps straight to a stage, which is how a
+ * returning user is taken to the permissions screen instead of having to find
+ * the right settings pane themselves.
+ */
+function showOnboarding(firstRun = false, step?: number): void {
   renderOnboardingPermissions()
   renderOnboardingModelStatus()
   onboardingController.update({
@@ -364,6 +369,22 @@ function showOnboarding(firstRun = false): void {
     transcript: ''
   })
   onboardingController.show(firstRun)
+  if (step !== undefined) onboardingController.setStep(step)
+}
+
+/** Step of the setup flow that grants Accessibility and the microphone. */
+const PERMISSIONS_STEP = 2
+
+/**
+ * True when a feature the user already turned on cannot run without a
+ * permission macOS has not granted. An unsigned build loses its Accessibility
+ * grant on every update, so this is the normal state after upgrading rather
+ * than a first-run condition.
+ */
+function permissionSetupRequired(): boolean {
+  return appPlatform === 'darwin' &&
+    preferences.productMode !== 'dictation' &&
+    !globalInputAvailable
 }
 
 function renderOnboardingPermissions(): void {
@@ -763,6 +784,7 @@ if (api) {
     renderOnboardingPermissions()
     void populateMicrophones()
     if (!preferences.onboardingCompleted) showOnboarding(true)
+    else if (permissionSetupRequired()) showOnboarding(false, PERMISSIONS_STEP)
     else onboardingController.hide()
   })
     .catch(showError)
