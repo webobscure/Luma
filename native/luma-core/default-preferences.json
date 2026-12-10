@@ -1,0 +1,17 @@
+{
+  "productMode": "dictation", "launchAtLogin": false,
+  "activationMode": "hold", "accelerator": "CommandOrControl+Shift+Space", "holdKey": "right-option", "microphoneId": "",
+  "autoPaste": true, "insertionMode": "keyboard", "blockedApplicationIds": [],
+  "keyboardCorrectionScope": "all-except", "keyboardCorrectionApplicationIds": [], "keyboardCorrectionIgnoredWords": [],
+  "transformationPresetId": "none", "shortcutDefaultsVersion": 3,
+  "shortcutBindings": {
+    "selection.transform": "", "keyboard.correct-selection-or-word": "CommandOrControl+Shift+L",
+    "editor.open": "CommandOrControl+Shift+E", "history.open": "CommandOrControl+Shift+H",
+    "dictation.cancel": "CommandOrControl+Shift+Backspace", "insertion.repeat": "CommandOrControl+Shift+I", "dictation.preset": ""
+  },
+  "voiceCommands": {}, "integrationRules": [], "historyEnabled": false,
+  "clipboardHistoryEnabled": false, "cloudProcessingEnabled": false, "automaticUpdatesEnabled": true,
+  "clipboardRetentionDays": 7, "theme": "system", "locale": "system", "keepRecordings": false,
+  "showOverlayWhenIdle": true, "overlayMotion": "balanced", "smartCorrectionEnabled": false,
+  "autoStopSilenceMs": 0, "onboardingCompleted": false
+}

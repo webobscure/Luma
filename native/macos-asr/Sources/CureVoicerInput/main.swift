@@ -17,7 +17,7 @@ private enum InputError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .accessibilityPermissionMissing:
-            "Curekey requires Accessibility permission"
+            "Luma requires Accessibility permission"
         case .invalidArguments:
             "Expected an input command and base64 encoded UTF-8 text"
         case .invalidText:
@@ -51,7 +51,17 @@ private struct InputRequest: Decodable {
     let deletionCount: Int?
     let replacement: String?
     let expectedProcessId: Int32?
+    let keycode: Int?
+    let text: String?
+    let expectedChangeCount: Int?
+    let clipboardItems: [[ClipboardFormat]]?
 }
+
+private struct ClipboardFormat: Codable {
+    let type: String
+    let data: String
+}
+private struct ApplicationChoice: Encodable { let name: String; let ruleId: String }
 
 private struct InputResponse: Encodable {
     let id: String?
@@ -59,6 +69,14 @@ private struct InputResponse: Encodable {
     let layout: String?
     let error: String?
     let errorCode: String?
+    var context: ApplicationContext? = nil
+    var isKeyDown: Bool? = nil
+    var text: String? = nil
+    var clipboardChangeCount: Int? = nil
+    var clipboardItems: [[ClipboardFormat]]? = nil
+    var clipboardRestorable: Bool? = nil
+    var applications: [ApplicationChoice]? = nil
+    var keymap: [String: [String: [String]]]? = nil
 
     static func ready() -> InputResponse {
         InputResponse(id: nil, event: "ready", layout: nil, error: nil, errorCode: nil)
@@ -66,6 +84,12 @@ private struct InputResponse: Encodable {
 
     static func success(id: String, layout: String? = nil) -> InputResponse {
         InputResponse(id: id, event: nil, layout: layout, error: nil, errorCode: nil)
+    }
+
+    static func keyboardContext(id: String) -> InputResponse {
+        var response = success(id: id)
+        response.context = captureKeyboardContext()
+        return response
     }
 
     static func failure(id: String?, error: Error) -> InputResponse {
@@ -189,7 +213,7 @@ private func monitorGlobalInput() throws {
         tap: .cgSessionEventTap,
         place: .headInsertEventTap,
         // A passive tap cannot delay or modify system input. Posting corrected
-        // keys stays in the parent Curekey process that already owns the
+        // keys stays in the parent Luma process that already owns the
         // user-granted Accessibility permission.
         options: .listenOnly,
         eventsOfInterest: eventMask,
@@ -366,7 +390,7 @@ private func character(for keycode: CGKeyCode, source: TISInputSource, shift: Bo
 /// Russian — PC, ABC-QWERTZ, Dvorak or a non-US Latin layout types keys that
 /// produce different letters, and every conversion built from the assumed
 /// table would be wrong. `UCKeyTranslate` reports what the keys actually do.
-private func emitKeymap() {
+private func currentKeymap() -> [String: [String: [String]]] {
     var result: [String: [String: [String]]] = [:]
     for layout in ["en", "ru"] {
         guard let source = keyboardInputSources(for: layout).first else { continue }
@@ -381,8 +405,12 @@ private func emitKeymap() {
         }
         if !table.isEmpty { result[layout] = table }
     }
+    return result
+}
+
+private func emitKeymap() {
     guard
-        let data = try? JSONSerialization.data(withJSONObject: result),
+        let data = try? JSONSerialization.data(withJSONObject: currentKeymap()),
         let output = String(data: data, encoding: .utf8)
     else { return }
     print(output)
@@ -399,15 +427,60 @@ private func serveRequests() {
         do {
             let request = try JSONDecoder().decode(InputRequest.self, from: data)
             switch request.type {
+            case "key-state":
+                guard let keycode = request.keycode, let macKey = holdVirtualKeycode(keycode) else { throw InputError.invalidArguments }
+                var response = InputResponse.success(id: request.id)
+                response.isKeyDown = CGEventSource.keyState(.combinedSessionState, key: macKey)
+                emitProtocol(response)
+            case "clipboard-text", "clipboard-snapshot":
+                emitProtocol(clipboardResponse(id: request.id, snapshot: request.type == "clipboard-snapshot"))
+            case "clipboard-write":
+                let pasteboard = NSPasteboard.general
+                if let expected = request.expectedChangeCount, pasteboard.changeCount != expected { throw InputError.activeApplicationChanged }
+                guard let text = request.text, text.utf8.count <= 400_000 else { throw InputError.invalidText }
+                pasteboard.clearContents()
+                pasteboard.setString(text, forType: .string)
+                emitProtocol(clipboardResponse(id: request.id, snapshot: false, includeText: false))
+            case "clipboard-restore":
+                let pasteboard = NSPasteboard.general
+                guard let expected = request.expectedChangeCount, let items = request.clipboardItems else { throw InputError.invalidArguments }
+                if pasteboard.changeCount == expected {
+                    let restored = items.map { formats in
+                        let item = NSPasteboardItem()
+                        for format in formats {
+                            if let data = Data(base64Encoded: format.data) { item.setData(data, forType: NSPasteboard.PasteboardType(format.type)) }
+                        }
+                        return item
+                    }
+                    pasteboard.clearContents()
+                    if !restored.isEmpty { pasteboard.writeObjects(restored) }
+                }
+                emitProtocol(clipboardResponse(id: request.id, snapshot: false, includeText: false))
+            case "activate":
+                guard let pid = request.expectedProcessId, let application = NSRunningApplication(processIdentifier: pid) else { throw InputError.activeApplicationChanged }
+                application.activate(options: [])
+                emitProtocol(.success(id: request.id))
+            case "applications":
+                var response = InputResponse.success(id: request.id)
+                response.applications = installedApplications()
+                emitProtocol(response)
+            case "keyboard-context":
+                emitProtocol(.keyboardContext(id: request.id))
+            case "keymap":
+                var response = InputResponse.success(id: request.id)
+                response.keymap = currentKeymap()
+                emitProtocol(response)
             case "layout":
                 emitProtocol(.success(id: request.id, layout: currentKeyboardLayout()))
             case "ensure-layout":
                 guard let targetLayout = request.targetLayout else {
                     throw InputError.invalidArguments
                 }
+                try validateExpectedApplication(request.expectedProcessId)
                 try ensureKeyboardLayout(targetLayout)
                 emitProtocol(.success(id: request.id, layout: currentKeyboardLayout()))
             case "toggle-layout":
+                try validateExpectedApplication(request.expectedProcessId)
                 let currentLayout = currentKeyboardLayout()
                 guard currentLayout == "en" || currentLayout == "ru" else {
                     throw InputError.keyboardLayoutUnavailable("Russian or English")
@@ -458,6 +531,7 @@ private func serveRequests() {
                 {
                     throw InputError.activeApplicationChanged
                 }
+                try validateExpectedApplication(request.expectedProcessId)
                 try ensureKeyboardLayout(targetLayout)
                 emitProtocol(.success(id: request.id, layout: currentKeyboardLayout()))
             default:
@@ -468,6 +542,70 @@ private func serveRequests() {
             emitProtocol(.failure(id: requestId, error: error))
         }
     }
+}
+
+private func holdVirtualKeycode(_ canonical: Int) -> CGKeyCode? {
+    let keys: [Int: CGKeyCode] = [29:59, 3613:62, 56:58, 3640:61, 3675:55, 3676:54, 42:56, 54:60, 64:97, 65:98, 66:100, 67:101, 68:109, 87:103, 88:111]
+    return keys[canonical]
+}
+
+private func validateExpectedApplication(_ expected: Int32?) throws {
+    guard let expected else { return }
+    let context = captureKeyboardContext()
+    guard context.processId == expected, !context.isSecureField else { throw InputError.activeApplicationChanged }
+    let identifier = (context.applicationId ?? "").lowercased()
+    for prefix in ["com.notproton.launcher.", "com.notproton.game."] {
+        if identifier.hasPrefix(prefix) {
+            let suffix = identifier.dropFirst(prefix.count)
+            if !suffix.isEmpty && suffix.allSatisfy({ $0.isNumber }) { throw InputError.activeApplicationChanged }
+        }
+    }
+    for value in [context.bundlePath, context.executablePath].compactMap({ $0 }) {
+        let path = value.lowercased().replacingOccurrences(of: "\\", with: "/")
+        if path.contains("/notproton/launchers/") || path.contains("/notproton/runners/") || path.contains("/steamapps/common/") { throw InputError.activeApplicationChanged }
+    }
+}
+
+private func clipboardResponse(id: String, snapshot: Bool, includeText: Bool = true) -> InputResponse {
+    let pasteboard = NSPasteboard.general
+    var response = InputResponse.success(id: id)
+    response.clipboardChangeCount = pasteboard.changeCount
+    if includeText && !snapshot, let text = pasteboard.string(forType: .string), text.utf8.count <= 20_000 { response.text = text }
+    if snapshot {
+        var total = 0
+        var result: [[ClipboardFormat]] = []
+        for item in pasteboard.pasteboardItems ?? [] {
+            var formats: [ClipboardFormat] = []
+            for type in item.types {
+                guard let data = item.data(forType: type) else { continue }
+                total += data.count
+                if total > 128_000 { response.clipboardRestorable = false; return response }
+                formats.append(ClipboardFormat(type: type.rawValue, data: data.base64EncodedString()))
+            }
+            result.append(formats)
+        }
+        response.clipboardRestorable = true
+        response.clipboardItems = result
+    }
+    return response
+}
+
+private func installedApplications() -> [ApplicationChoice] {
+    let roots = ["/Applications", "/System/Applications", FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path]
+    var choices: [String: ApplicationChoice] = [:]
+    for root in roots {
+        guard let enumerator = FileManager.default.enumerator(at: URL(fileURLWithPath: root), includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else { continue }
+        for case let url as URL in enumerator {
+            if url.pathExtension.lowercased() == "app" {
+                enumerator.skipDescendants()
+                let bundle = Bundle(url: url)
+                let name = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? url.deletingPathExtension().lastPathComponent
+                let identifier = bundle?.bundleIdentifier ?? name
+                choices[identifier.lowercased()] = ApplicationChoice(name: name, ruleId: identifier)
+            } else if url.pathComponents.count > URL(fileURLWithPath: root).pathComponents.count + 2 { enumerator.skipDescendants() }
+        }
+    }
+    return choices.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
 }
 
 private func emitProtocol(_ response: InputResponse) {
@@ -646,20 +784,28 @@ private struct ApplicationContext: Encodable {
     // The bundle path carries the second name so exception rules can match
     // either. It is an application path, never a document or user content.
     let bundlePath: String?
+    let executablePath: String?
     let isSecureField: Bool
 }
 
-private func emitKeyboardContext() throws {
+private func captureKeyboardContext() -> ApplicationContext {
+    // `serve` waits on stdin, so deliver pending workspace/input-source
+    // notifications before reading the current foreground application.
+    drainPendingInputSourceNotifications()
     let application = NSWorkspace.shared.frontmostApplication
-    let context = ApplicationContext(
+    return ApplicationContext(
         applicationName: application?.localizedName,
         applicationId: application?.bundleIdentifier,
         processId: application?.processIdentifier,
         windowTitle: nil,
         bundlePath: application?.bundleURL?.path,
+        executablePath: application?.executableURL?.path,
         isSecureField: IsSecureEventInputEnabled()
     )
-    let data = try JSONEncoder().encode(context)
+}
+
+private func emitKeyboardContext() throws {
+    let data = try JSONEncoder().encode(captureKeyboardContext())
     guard let output = String(data: data, encoding: .utf8) else {
         throw InputError.focusedElementUnavailable
     }
@@ -722,6 +868,7 @@ private func emitContext() throws {
         processId: application?.processIdentifier,
         windowTitle: windowTitle,
         bundlePath: application?.bundleURL?.path,
+        executablePath: application?.executableURL?.path,
         isSecureField: isSecureField
     )
     let data = try JSONEncoder().encode(context)

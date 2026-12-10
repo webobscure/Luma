@@ -1,3 +1,5 @@
+import { macContextSchema, parseMacContext } from './mac-application-context'
+import type { ActiveApplicationContext } from '../../shared/types/insertion'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -12,6 +14,8 @@ const responseSchema = z.object({
   id: z.string().optional(),
   event: z.literal('ready').optional(),
   layout: z.enum(['en', 'ru', 'unknown']).optional(),
+  context: macContextSchema.optional(),
+  isKeyDown: z.boolean().optional(),
   error: z.string().optional(),
   errorCode: z.enum([
     'ACCESSIBILITY_PERMISSION_MISSING',
@@ -73,6 +77,17 @@ export class MacInputHelperClient {
       stdio: ['pipe', 'pipe', 'pipe']
     })
   ) {}
+
+  async getKeyboardContext(): Promise<ActiveApplicationContext> {
+    const response = await this.request({ type: 'keyboard-context' })
+    if (!response.context) throw new Error('Native input helper omitted keyboard context')
+    return parseMacContext(JSON.stringify(response.context))
+  }
+  async isPhysicalKeyDown(keycode: number): Promise<boolean> {
+    const response = await this.request({ type: 'key-state', keycode })
+    if (response.isKeyDown === undefined) throw new Error('Native helper omitted key state')
+    return response.isKeyDown
+  }
 
   async getActiveKeyboardLayout(): Promise<SupportedKeyboardLayout | 'unknown'> {
     const response = await this.request({ type: 'layout' })

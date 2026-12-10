@@ -11,6 +11,7 @@ export const macContextSchema = z.object({
   processId: z.number().int().positive().nullish(),
   windowTitle: z.string().nullish(),
   bundlePath: z.string().nullish(),
+  executablePath: z.string().nullish(),
   isSecureField: z.boolean()
 })
 
@@ -29,6 +30,7 @@ export function parseMacContext(output: string): ActiveApplicationContext {
     processId: parsed.processId ?? undefined,
     windowTitle: parsed.windowTitle ?? undefined,
     executablePath: parsed.bundlePath ?? undefined,
+    processExecutablePath: parsed.executablePath ?? undefined,
     isSecureField: parsed.isSecureField,
     capturedAt: new Date().toISOString()
   }

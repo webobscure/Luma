@@ -40,6 +40,8 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
   const [status, setStatus] = useState('')
   const [capturingId, setCapturingId] = useState<string | null>(null)
   const captureActive = useRef(false)
+  const captureAction = useRef<string | null>(null)
+  const captureTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const singleModifierCandidate = useRef<{
     actionId: string
     code: string
@@ -47,8 +49,23 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
   } | null>(null)
   useEffect(() => {
     void client.getPreferences().then((value) => setBindings(value.shortcutBindings))
+    const stopCapture = (): void => {
+      if (captureTimeout.current !== null) clearTimeout(captureTimeout.current)
+      captureTimeout.current = null
+      captureAction.current = null
+      singleModifierCandidate.current = null
+      setCapturingId(null)
+      if (captureActive.current) { captureActive.current = false; void client.setHotkeyCapture(false).catch(() => undefined) }
+    }
+    const outsideCapture = (event: PointerEvent): void => {
+      if (!(event.target instanceof Element) || !event.target.closest('.shortcut-capture')) stopCapture()
+    }
+    document.addEventListener('pointerdown', outsideCapture, true)
+    window.addEventListener('blur', stopCapture)
     return () => {
-      if (captureActive.current) void client.setHotkeyCapture(false)
+      document.removeEventListener('pointerdown', outsideCapture, true)
+      window.removeEventListener('blur', stopCapture)
+      stopCapture()
     }
   }, [client])
 
@@ -67,19 +84,30 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
   }
 
   const beginCapture = async (actionId: string): Promise<void> => {
+    if (captureAction.current === actionId) return
+    captureAction.current = actionId
+    singleModifierCandidate.current = null
     setCapturingId(actionId)
     setStatus(tr('Нажмите нужную комбинацию. Esc — отменить, Backspace — очистить.', 'Press the shortcut. Esc cancels; Backspace clears.'))
     captureActive.current = true
     try {
       await client.setHotkeyCapture(true)
+      if (captureAction.current === actionId) {
+        if (captureTimeout.current !== null) clearTimeout(captureTimeout.current)
+        captureTimeout.current = setTimeout(() => { void endCapture() }, 30_000)
+      }
     } catch (error) {
       captureActive.current = false
+      captureAction.current = null
       setCapturingId(null)
       setStatus(error instanceof Error ? error.message : tr('Не удалось начать захват', 'Could not start capture'))
     }
   }
 
   const endCapture = async (): Promise<void> => {
+    if (captureTimeout.current !== null) clearTimeout(captureTimeout.current)
+    captureTimeout.current = null
+    captureAction.current = null
     singleModifierCandidate.current = null
     setCapturingId(null)
     if (!captureActive.current) return
@@ -99,6 +127,12 @@ export function HotkeySettingsPage({ client }: { client: DesktopClient }): React
             // The rendered keycaps are platform-specific glyphs; this keeps the
             // stored accelerator readable for tests and support reports.
             data-accelerator={bindings[id] ?? ''}
+            onClick={(event) => {
+              // WebKit on macOS does not focus buttons on a mouse click.
+              // Focus explicitly so key events reach this control as well.
+              event.currentTarget.focus()
+              void beginCapture(id)
+            }}
             onFocus={() => void beginCapture(id)}
             onBlur={() => void endCapture()}
             onKeyDown={(event) => {

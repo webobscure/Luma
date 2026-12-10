@@ -1,0 +1,18 @@
+{
+  "cancelDuringStartup": true,
+  "duplicateFinishCoalesced": true,
+  "hiddenMainWindow": true,
+  "historyEntries": 3,
+  "holdReleaseAfterChordAndMouse": true,
+  "latePreviousResultDiscarded": true,
+  "nativeCaptureController": true,
+  "ok": true,
+  "overlayCancelRecognition": true,
+  "overlayCancelRecording": true,
+  "overlayCompleteButton": true,
+  "releaseDuringStartup": true,
+  "shortcutPreferenceRoundTrip": true,
+  "staleCancellationIgnored": true,
+  "transcript": "Native dictation 3",
+  "webkitShortcutMouseCapture": true
+}

@@ -20,6 +20,7 @@ import {
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdirSync } from 'node:fs'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { UiohookKey, type UiohookKeyboardEvent } from 'uiohook-napi'
@@ -28,6 +29,7 @@ import type {
   AppPreferences,
   DictationHistoryItem,
   HoldKey,
+  InstalledApplication,
   OverlayMotion,
   OverlayPlacement,
   OverlayPlacementMode,
@@ -68,7 +70,10 @@ import electronUpdater from 'electron-updater'
 import { SignedUpdateService } from './services/signed-update-service'
 import { isCurrentApplicationSigned } from './security/application-signature'
 import { ConsoleDiagnosticSink, StructuredLogger } from '../modules/diagnostics/structured-logger'
+import { normalizeIgnoredWords } from '../shared/keyboard-correction-dictionary'
+import { GameLayoutGuard } from '../modules/keyboard-layout/game-mode'
 import { KeyboardLayoutCorrectionService } from './services/keyboard-layout-correction'
+import { describeApplicationBundle, listInstalledApplications } from './services/installed-applications'
 import { SafeKeyboardCorrectionInput } from './services/safe-keyboard-correction-input'
 import {
   isProductMode,
@@ -106,7 +111,13 @@ const e2eTestMode = process.env.CURE_VOICER_E2E === '1'
 const smokeTestUserData = process.env.CURE_VOICER_SMOKE_USER_DATA
 if ((smokeTestMode || e2eTestMode) && smokeTestUserData && path.isAbsolute(smokeTestUserData)) {
   app.setPath('userData', smokeTestUserData)
+} else {
+  // The display name can change without moving existing settings and models.
+  const legacyUserData = path.join(app.getPath('appData'), 'cure-voicer')
+  mkdirSync(legacyUserData, { recursive: true })
+  app.setPath('userData', legacyUserData)
 }
+app.setName('Luma')
 const rendererPolicy = new RendererPolicy({
   rendererDirectory: path.join(currentDirectory, '../renderer'),
   allowedFiles: ['index.html', 'overlay.html'],
@@ -139,6 +150,7 @@ const {
   smartCorrection: smartCorrectionService,
   input: platformTextInput
 } = applicationServices
+const gameLayoutGuard = new GameLayoutGuard(activeApplications)
 const keyboardLayoutCorrection = new KeyboardLayoutCorrectionService(
   new SafeKeyboardCorrectionInput(
     platformTextInput,
@@ -158,7 +170,8 @@ const keyboardLayoutCorrection = new KeyboardLayoutCorrectionService(
   (reason) => {
     // Silence here used to be indistinguishable from a dead keyboard hook.
     console.info('Keyboard layout correction skipped', { reason })
-  }
+  },
+  (processId) => gameLayoutGuard.allowsLayoutChange(processId)
 )
 const macGlobalInputMonitor = process.platform === 'darwin'
   ? new MacGlobalInputMonitor(resolveMacInputBinary())
@@ -189,6 +202,7 @@ let preferences: AppPreferences = {
   blockedApplicationIds: [],
   keyboardCorrectionScope: 'all-except',
   keyboardCorrectionApplicationIds: [],
+  keyboardCorrectionIgnoredWords: [],
   transformationPresetId: 'none',
   shortcutDefaultsVersion: SHORTCUT_DEFAULTS_VERSION,
   shortcutBindings: { ...defaultShortcutBindings },
@@ -229,13 +243,14 @@ let isProgrammaticOverlayMove = false
 let overlayMoveSaveTimer: ReturnType<typeof setTimeout> | null = null
 let overlayDragTimer: ReturnType<typeof setInterval> | null = null
 let overlayDragSafetyTimer: ReturnType<typeof setTimeout> | null = null
-let activeRecordingFinish: ReturnType<RecordingService['finish']> | null = null
-let activeRecordingAbortController: AbortController | null = null
+const recordingOperations = new Map<string, { abort: AbortController; finish?: ReturnType<RecordingService['finish']> }>()
 const activeApplicationByOperation = new Map<string, Awaited<ReturnType<typeof activeApplications.getActiveApplication>>>()
 let latestEditorInput: InternalEditorDocumentInput | null = null
 let overlayHiddenUntilRecording = false
 let keyboardHookFailure: string | null = null
 let holdKeyPressed = false
+let holdReleaseWatchdog: ReturnType<typeof setInterval> | null = null
+let holdReleaseProbePending = false
 let activeHoldKeyCode: number = UiohookKey.CtrlRight
 let hotkeyCaptureActive = false
 let hotkeyCaptureSafetyTimer: ReturnType<typeof setTimeout> | null = null
@@ -249,6 +264,7 @@ let manualCorrectionModifierStartedDictation = false
 let manualCorrectionModifierHoldTimer: ReturnType<typeof setTimeout> | null = null
 
 dictationMachine.subscribe((snapshot) => synchronizeLegacyPresentation(snapshot))
+if (e2eTestMode) Reflect.set(globalThis, '__lumaTestInput', { down: handleGlobalKeyDown, up: handleGlobalKeyUp })
 internalEditor.setHandler((input) => {
   latestEditorInput = input
   showWindow()
@@ -389,6 +405,7 @@ function createOverlayWindow(): BrowserWindow {
     maximizable: false,
     closable: false,
     focusable: false,
+    acceptFirstMouse: true,
     skipTaskbar: true,
     alwaysOnTop: true,
     hasShadow: false,
@@ -458,11 +475,11 @@ function createTray(): Tray {
       )
     )
 
-  if (icon.isEmpty()) throw new Error('Could not create Curekey tray icon')
+  if (icon.isEmpty()) throw new Error('Could not create Luma tray icon')
   if (process.platform === 'darwin') icon.setTemplateImage(true)
 
   const appTray = new Tray(icon)
-  appTray.setToolTip('Curekey')
+  appTray.setToolTip('Luma')
   appTray.on('click', () => {
     if (trayMenu) appTray.popUpContextMenu(trayMenu)
   })
@@ -576,12 +593,13 @@ function registerIpc(): void {
     await shell.openExternal(releasesPageUrl)
   })
 
-  ipcMain.handle(IPC.setRecordingState, (event, state: RecordingState) => {
+  ipcMain.handle(IPC.setRecordingState, (event, state: RecordingState, sessionId?: string) => {
     assertSettingsSender(event)
     const validatedState = recordingStateSchema.parse(state)
     if (!productModeHasDictation(preferences.productMode) && validatedState !== 'idle') {
       throw new Error('Dictation is disabled in keyboard-only mode')
     }
+    if (sessionId !== undefined && dictationSessionIdSchema.parse(sessionId) !== dictationMachine.snapshot.operationId) return
     synchronizeLegacyRecordingEvent(validatedState)
   })
 
@@ -591,11 +609,13 @@ function registerIpc(): void {
       throw new Error('Dictation is disabled in keyboard-only mode')
     }
     const operationId = dictationSessionIdSchema.parse(sessionId)
+    if (recordingOperations.has(operationId)) throw new Error('Dictation session ID is already in use')
     const snapshot = dictationMachine.snapshot
     if (!isTerminalDictationState(snapshot.state)) {
       throw new Error('Another dictation operation is already active')
     }
     dictationMachine.dispatch({ type: 'START', operationId })
+    recordingOperations.set(operationId, { abort: new AbortController() })
     const activeApplication = await activeApplications.getActiveApplication().catch(() => ({
       platform:
         process.platform === 'darwin' || process.platform === 'win32'
@@ -603,12 +623,15 @@ function registerIpc(): void {
           : 'unknown',
       capturedAt: new Date().toISOString()
     } as const))
-    activeApplicationByOperation.set(operationId, activeApplication)
+    if (dictationMachine.snapshot.operationId === operationId && !recordingOperations.get(operationId)?.abort.signal.aborted) {
+      activeApplicationByOperation.set(operationId, activeApplication)
+    }
   })
 
-  ipcMain.handle(IPC.cancelDictation, (event) => {
+  ipcMain.handle(IPC.cancelDictation, (event, sessionId?: string) => {
     assertSettingsSender(event)
-    cancelActiveDictation('user-request')
+    if (sessionId !== undefined && dictationSessionIdSchema.parse(sessionId) !== dictationMachine.snapshot.operationId) return
+    cancelActiveDictation('user-request', false)
   })
 
   ipcMain.handle(IPC.transformText, async (event, request: unknown) => {
@@ -665,10 +688,14 @@ function registerIpc(): void {
         throw new Error('Dictation is disabled in keyboard-only mode')
       }
       const validatedPayload = pcmRecordingPayloadSchema.parse(payload)
-      if (activeRecordingFinish) return activeRecordingFinish
+      if (dictationMachine.snapshot.operationId !== validatedPayload.sessionId) throw new Error('Audio belongs to a stale dictation session')
+      const operation = recordingOperations.get(validatedPayload.sessionId)
+      if (!operation || operation.abort.signal.aborted) throw new Error('Dictation was cancelled')
+      if (operation.finish) return operation.finish
 
-      const operationId = prepareMachineForAudio(validatedPayload.sessionId)
-      activeRecordingAbortController = new AbortController()
+      const operationId = validatedPayload.sessionId
+      operation.finish = (async () => {
+        prepareMachineForAudio(operationId)
       const activeApplication = activeApplicationByOperation.get(operationId) ?? {
         platform:
           process.platform === 'darwin' || process.platform === 'win32'
@@ -695,12 +722,13 @@ function registerIpc(): void {
               ? integration.transformationPresetId ?? 'none'
               : 'none'
 
-      activeRecordingFinish = recordingService.finish(validatedPayload, {
+      if (operation.abort.signal.aborted) throw new Error('Dictation was cancelled')
+      const transcription = recordingService.finish(validatedPayload, {
         autoPaste: preferences.autoPaste,
         keepRecording: preferences.keepRecordings,
         preferredTerms: vocabulary,
         smartCorrectionEnabled: preferences.smartCorrectionEnabled,
-        signal: activeRecordingAbortController.signal,
+        signal: operation.abort.signal,
         operationId,
         activeApplication,
         insertionMode,
@@ -708,7 +736,8 @@ function registerIpc(): void {
         transformationPresetId
       })
       try {
-        const result = await activeRecordingFinish
+        const result = await transcription
+        if (operation.abort.signal.aborted || dictationMachine.snapshot.operationId !== operationId) throw new Error('Dictation was cancelled')
         completeMachineFromLegacyResult(operationId, result.transcript, result.insertion)
         if (result.transcript && preferences.historyEnabled) {
           history = [
@@ -735,11 +764,12 @@ function registerIpc(): void {
       } catch (error) {
         failMachineOperation(operationId, error)
         throw error
-      } finally {
-        activeRecordingFinish = null
-        activeRecordingAbortController = null
-        activeApplicationByOperation.delete(operationId)
       }
+      })().finally(() => {
+        recordingOperations.delete(operationId)
+        activeApplicationByOperation.delete(operationId)
+      })
+      return operation.finish
     }
   )
 
@@ -810,8 +840,9 @@ function registerIpc(): void {
     await shell.openExternal(target)
   })
 
-  ipcMain.handle(IPC.completeOnboarding, async (event) => {
+  ipcMain.handle(IPC.completeOnboarding, async (event, hideWindow = false) => {
     assertSettingsSender(event)
+    booleanValueSchema.parse(hideWindow)
     preferences = { ...preferences, onboardingCompleted: true }
     if (productModeHasDictation(preferences.productMode) && !e2eTestMode) {
       void asrEngine.prepare?.().catch((error) => {
@@ -828,6 +859,7 @@ function registerIpc(): void {
     overlayWindow?.webContents.send(IPC.overlayPreferencesChanged, preferences)
     updateOverlayState('idle')
     rebuildTrayMenu()
+    if (hideWindow) mainWindow?.hide()
     return preferences
   })
 
@@ -903,7 +935,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.exportSettings, async (event) => {
     assertSettingsSender(event)
     const options: Electron.SaveDialogOptions = {
-      title: 'Экспорт настроек Curekey',
+      title: 'Экспорт настроек Luma',
       defaultPath: 'cure-voicer-settings.json',
       filters: [{ name: 'JSON', extensions: ['json'] }]
     }
@@ -925,7 +957,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.importSettings, async (event) => {
     assertSettingsSender(event)
     const options: Electron.OpenDialogOptions = {
-      title: 'Импорт настроек Curekey',
+      title: 'Импорт настроек Luma',
       properties: ['openFile'],
       filters: [{ name: 'JSON', extensions: ['json'] }]
     }
@@ -936,7 +968,7 @@ function registerIpc(): void {
     if (result.canceled || !filePath) return null
     const imported = JSON.parse(await readFile(filePath, 'utf8')) as unknown
     if (!imported || typeof imported !== 'object' || !('preferences' in imported)) {
-      throw new Error('Invalid Curekey settings file')
+      throw new Error('Invalid Luma settings file')
     }
     preferences = await applyPreferencePatch(
       legacyPreferencesPatchSchema.parse(imported.preferences)
@@ -966,6 +998,40 @@ function registerIpc(): void {
     await saveAppState()
     overlayWindow?.webContents.send(IPC.overlayPreferencesChanged, preferences)
     return preferences
+  })
+
+  ipcMain.handle(IPC.listInstalledApplications, async (event) => {
+    assertSettingsSender(event)
+    installedApplicationsRequest ??= listInstalledApplications(loadApplicationIcon)
+      .catch((error: unknown) => {
+        installedApplicationsRequest = null
+        throw error
+      })
+    return installedApplicationsRequest
+  })
+
+  ipcMain.handle(IPC.pickApplication, async (event) => {
+    assertSettingsSender(event)
+    const options: Electron.OpenDialogOptions = {
+      title: 'Выбор приложения',
+      defaultPath: process.platform === 'darwin' ? '/Applications' : undefined,
+      properties: ['openFile'],
+      filters: process.platform === 'darwin'
+        ? [{ name: 'Applications', extensions: ['app'] }]
+        : [{ name: 'Applications', extensions: ['exe'] }]
+    }
+    const result = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, options)
+      : await dialog.showOpenDialog(options)
+    const filePath = result.filePaths[0]
+    if (result.canceled || !filePath) return null
+    const candidate = await describeApplicationBundle(filePath)
+    if (!candidate) return null
+    return {
+      name: candidate.name,
+      ruleId: candidate.ruleId,
+      iconDataUrl: await loadApplicationIcon(candidate.iconPath).catch(() => undefined)
+    }
   })
 
   ipcMain.handle(IPC.getDiagnosticReport, async (event) => {
@@ -1045,6 +1111,13 @@ function assertTrustedSender(event: IpcMainInvokeEvent | IpcMainEvent): void {
   }
 }
 
+let installedApplicationsRequest: Promise<InstalledApplication[]> | null = null
+
+async function loadApplicationIcon(iconPath: string): Promise<string | undefined> {
+  const icon = await app.getFileIcon(iconPath, { size: 'normal' })
+  return icon.isEmpty() ? undefined : icon.toDataURL()
+}
+
 function assertSettingsSender(event: IpcMainInvokeEvent | IpcMainEvent): void {
   assertRendererRole(event, 'settings')
 }
@@ -1099,7 +1172,7 @@ function synchronizeLegacyRecordingEvent(state: RecordingState): void {
   }
 
   if (state === 'error' && isActiveDictationState(snapshot.state)) {
-    activeRecordingAbortController?.abort()
+    recordingOperations.get(operationId)?.abort.abort()
     dictationMachine.dispatch({
       type: 'FAIL',
       operationId,
@@ -1111,12 +1184,7 @@ function synchronizeLegacyRecordingEvent(state: RecordingState): void {
 
   if (state === 'idle') {
     if (isActiveDictationState(snapshot.state)) {
-      activeRecordingAbortController?.abort()
-      dictationMachine.dispatch({
-        type: 'CANCEL',
-        operationId,
-        reason: 'renderer-reset'
-      })
+      cancelActiveDictation('renderer-reset', false)
     }
     const terminal = dictationMachine.snapshot
     if (terminal.operationId && terminal.state !== 'idle') {
@@ -1196,9 +1264,14 @@ function failMachineOperation(operationId: string, error: unknown): void {
   })
 }
 
-function cancelActiveDictation(reason: string): void {
-  activeRecordingAbortController?.abort()
+function cancelActiveDictation(reason: string, notifyRenderer = true): void {
   const snapshot = dictationMachine.snapshot
+  if (snapshot.operationId) {
+    recordingOperations.get(snapshot.operationId)?.abort.abort()
+    if (notifyRenderer) mainWindow?.webContents.send(IPC.recordingCommand, { type: 'cancel', sessionId: snapshot.operationId })
+    activeApplicationByOperation.delete(snapshot.operationId)
+    if (!recordingOperations.get(snapshot.operationId)?.finish) recordingOperations.delete(snapshot.operationId)
+  }
   if (!snapshot.operationId || !isActiveDictationState(snapshot.state)) return
   dictationMachine.dispatch({
     type: 'CANCEL',
@@ -1256,6 +1329,7 @@ function requestRecordingToggle(): void {
 }
 
 function sendRecordingCommand(command: 'toggle' | 'start' | 'stop'): void {
+  if (command === 'start' && holdKeyPressed) startHoldReleaseWatchdog()
   if (!productModeHasDictation(preferences.productMode) && command !== 'stop') return
   const shouldStart =
     command === 'start' ||
@@ -1278,6 +1352,27 @@ function sendRecordingCommand(command: 'toggle' | 'start' | 'stop'): void {
     return
   }
   deliver()
+}
+
+function startHoldReleaseWatchdog(): void {
+  if (holdReleaseWatchdog || process.platform !== 'darwin' || e2eTestMode || smokeTestMode) return
+  holdReleaseWatchdog = setInterval(() => {
+    if (!holdKeyPressed) {
+      if (holdReleaseWatchdog) clearInterval(holdReleaseWatchdog)
+      holdReleaseWatchdog = null
+      return
+    }
+    if (holdReleaseProbePending) return
+    holdReleaseProbePending = true
+    const keycode = activeHoldKeyCode
+    void platformTextInput.isPhysicalKeyDown(keycode).then((pressed) => {
+      if (pressed === false && holdKeyPressed && activeHoldKeyCode === keycode) {
+        holdKeyPressed = false
+        sendRecordingCommand('stop')
+      }
+    }).catch(() => undefined).finally(() => { holdReleaseProbePending = false })
+  }, 125)
+  holdReleaseWatchdog.unref?.()
 }
 
 function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
@@ -1304,7 +1399,8 @@ function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
   if (productModeHasKeyboardCorrection(preferences.productMode)) {
     keyboardLayoutCorrection.observe(event, {
       scope: preferences.keyboardCorrectionScope,
-      applicationIds: preferences.keyboardCorrectionApplicationIds
+      applicationIds: preferences.keyboardCorrectionApplicationIds,
+      ignoredWords: preferences.keyboardCorrectionIgnoredWords
     })
   }
   if (!productModeHasDictation(preferences.productMode)) return
@@ -1317,13 +1413,14 @@ function handleGlobalKeyDown(event: UiohookKeyboardEvent): void {
 function handleGlobalKeyUp(event: UiohookKeyboardEvent): void {
   const modifierGesture = modifierGestureState.keyUp(event.keycode)
   if (modifierGesture.allReleased) modifierLayoutShortcutLatched = false
-  if (handleManualCorrectionModifierKeyUp(event)) return
-  if (modifierGesture.consumed) return
-  if (isTextInsertionInProgress()) return
-  if (!productModeHasDictation(preferences.productMode)) return
-  if (event.keycode !== activeHoldKeyCode || !holdKeyPressed) return
-  holdKeyPressed = false
-  sendRecordingCommand('stop')
+  const manualHandled = handleManualCorrectionModifierKeyUp(event)
+  // Release ends a capture even when another modifier consumed the gesture or
+  // an insertion is settling. Dropping this edge leaves hold-to-talk latched.
+  if (event.keycode === activeHoldKeyCode && holdKeyPressed) {
+    holdKeyPressed = false
+    sendRecordingCommand('stop')
+  }
+  if (manualHandled || modifierGesture.consumed) return
 }
 
 function handleGlobalMouseUp(): void {
@@ -1340,6 +1437,12 @@ function configureRecordingActivation(nextPreferences: AppPreferences): void {
   globalShortcut.unregisterAll()
   shortcutConflicts = []
   stopKeyboardHook()
+  // Integration tests drive the same renderer IPC with a synthetic microphone;
+  // native event taps must not request OS trust or intercept the real keyboard.
+  if (e2eTestMode || smokeTestMode) {
+    activeHoldKeyCode = holdKeyCode(nextPreferences.holdKey)
+    return
+  }
   const dictationEnabled = productModeHasDictation(nextPreferences.productMode)
   const keyboardCorrectionEnabled = productModeHasKeyboardCorrection(nextPreferences.productMode)
   const modifierLayoutShortcut = parseModifierOnlyShortcut(
@@ -1472,7 +1575,8 @@ function describeInputHelperFailure(error: unknown): string {
 }
 
 async function switchKeyboardLayoutFromShortcut(): Promise<void> {
-  await withKeyboardLayoutShortcutSuspended(() => platformTextInput.switchKeyboardLayout())
+  await gameLayoutGuard.run(() =>
+    withKeyboardLayoutShortcutSuspended(() => platformTextInput.switchKeyboardLayout()))
 }
 
 async function withKeyboardLayoutShortcutSuspended<Result>(
@@ -1588,11 +1692,16 @@ async function processSelectedText(requiredRuleId?: string): Promise<void> {
 }
 
 async function correctSelectedTextOrPendingWord(): Promise<void> {
+  if (!await gameLayoutGuard.allowsLayoutChange()) {
+    keyboardLayoutCorrection.reset()
+    return
+  }
   // This is an explicit user action, so per-app rules for automatic correction
   // do not block it. Secure fields and our own process remain protected by the service.
   if (await keyboardLayoutCorrection.correctPendingWord()) return
 
   const activeApplication = await activeApplications.getActiveApplication()
+  if (!await gameLayoutGuard.allowsLayoutChange(activeApplication.processId)) return
   await selectedText.process(
     {
       operationId: randomUUID(),
@@ -1601,9 +1710,10 @@ async function correctSelectedTextOrPendingWord(): Promise<void> {
     async (text) => {
       const conversion = convertTextKeyboardLayout(text)
       if (!conversion) throw new Error('Selected text has no Russian or English letters')
-      await withKeyboardLayoutShortcutSuspended(
+      const allowed = await gameLayoutGuard.run(() => withKeyboardLayoutShortcutSuspended(
         () => platformTextInput.ensureKeyboardLayout(conversion.targetLayout)
-      )
+      ), activeApplication.processId)
+      if (!allowed) throw new Error('Foreground application changed before layout correction')
       return conversion.replacement
     }
   )
@@ -1622,7 +1732,11 @@ function requestPendingWordKeyboardLayoutCorrection(): void {
   // A single-modifier tap must never fall back to selection acquisition: that
   // path emits Copy and replacement shortcuts and is too destructive for an
   // easy-to-hit gesture. With no buffered unfinished word this is a safe no-op.
-  void keyboardLayoutCorrection.correctPendingWord().catch((error) => {
+  void gameLayoutGuard.run(async () => {
+    await keyboardLayoutCorrection.correctPendingWord()
+  }).then((allowed) => {
+    if (!allowed) keyboardLayoutCorrection.reset()
+  }).catch((error) => {
     console.warn(
       'Pending word keyboard layout correction failed',
       error instanceof Error ? `${error.name}: ${error.message}` : 'UnknownError'
@@ -1712,6 +1826,8 @@ function requiresKeyboardHook(nextPreferences: AppPreferences): boolean {
 }
 
 function stopKeyboardHook(): void {
+  if (holdReleaseWatchdog) clearInterval(holdReleaseWatchdog)
+  holdReleaseWatchdog = null
   holdKeyPressed = false
   modifierLayoutShortcutLatched = false
   modifierGestureState.reset()
@@ -1741,7 +1857,8 @@ function handleManualCorrectionModifierKeyDown(event: UiohookKeyboardEvent): boo
   if (productModeHasKeyboardCorrection(preferences.productMode)) {
     keyboardLayoutCorrection.observe(event, {
       scope: preferences.keyboardCorrectionScope,
-      applicationIds: preferences.keyboardCorrectionApplicationIds
+      applicationIds: preferences.keyboardCorrectionApplicationIds,
+      ignoredWords: preferences.keyboardCorrectionIgnoredWords
     })
   }
   if (
@@ -1918,7 +2035,7 @@ function showOverlayContextMenu(): void {
     },
     { type: 'separator' },
     {
-      label: 'Выйти из Curekey',
+      label: 'Выйти из Luma',
       click: quitApplication
     }
   ])
@@ -2066,6 +2183,7 @@ async function loadAppState(): Promise<void> {
               .filter(Boolean)
               .slice(0, 500)
           : [],
+        keyboardCorrectionIgnoredWords: normalizeIgnoredWords(stored.keyboardCorrectionIgnoredWords),
         transformationPresetId:
           typeof stored.transformationPresetId === 'string' &&
           stored.transformationPresetId.trim().length > 0 &&
@@ -2241,6 +2359,10 @@ async function applyPreferencePatch(patch: Partial<AppPreferences>): Promise<App
   }
   if (patch.keyboardCorrectionApplicationIds !== undefined) {
     next.keyboardCorrectionApplicationIds = patch.keyboardCorrectionApplicationIds
+  }
+  if (patch.keyboardCorrectionIgnoredWords !== undefined) {
+    next.keyboardCorrectionIgnoredWords = normalizeIgnoredWords(patch.keyboardCorrectionIgnoredWords)
+    keyboardLayoutCorrection.reset()
   }
   if (patch.transformationPresetId !== undefined) {
     next.transformationPresetId = patch.transformationPresetId
@@ -2527,7 +2649,7 @@ async function addClipboardHistoryItem(
 }
 
 /**
- * Curekey lives in the menu bar, so it hides its Dock icon. While a window is
+ * Luma lives in the menu bar, so it hides its Dock icon. While a window is
  * open that costs the user Cmd+Tab and Mission Control: switching to another
  * app left settings unreachable except through the tray. The icon is therefore
  * shown for as long as a window is.
@@ -2580,7 +2702,7 @@ async function confirmAndInstallUpdate(): Promise<void> {
     defaultId: 1,
     cancelId: 0,
     noLink: true,
-    title: 'Обновление Curekey',
+    title: 'Обновление Luma',
     message: status.availableVersion
       ? `Версия ${status.availableVersion} готова к установке.`
       : 'Обновление готово к установке.',
@@ -2631,13 +2753,13 @@ function disposeApplicationResources(): void {
 }
 
 if (!hasSingleInstanceLock) {
-  // Normally another Curekey is already running and owns the tray. A lock left
+  // Normally another Luma is already running and owns the tray. A lock left
   // behind by a crash or a force quit produces the same answer, and the app
   // would then exit with no window and no tray for no visible reason, so say so
   // rather than disappearing silently.
   console.warn(
-    'Another Curekey instance already holds the single-instance lock; exiting. ' +
-    'If no other Curekey is running, remove SingletonLock from the user data directory.'
+    'Another Luma instance already holds the single-instance lock; exiting. ' +
+    'If no other Luma is running, remove SingletonLock from the user data directory.'
   )
   app.quit()
 }
@@ -2721,7 +2843,7 @@ registerApplicationLifecycle({
     const setupNeeded = permissionSetupRequired()
     const offerSetup = setupNeeded && await (permissionSetup?.shouldOffer(app.getVersion()) ?? false)
     // Permission states only; nothing about what the user types or records.
-    console.info('Curekey permission state', {
+    console.info('Luma permission state', {
       globalInput: isGlobalInputAvailable(),
       microphone: process.platform === 'darwin' || process.platform === 'win32'
         ? systemPreferences.getMediaAccessStatus('microphone')
@@ -2794,7 +2916,7 @@ registerApplicationLifecycle({
     if (e2eTestMode) app.quit()
   },
   fatal: (error) => {
-    console.error('Curekey failed to start', error)
+    console.error('Luma failed to start', error)
     isQuitting = true
     app.exit(1)
   }
@@ -2807,7 +2929,7 @@ registerApplicationLifecycle({
  * milliseconds are written: never transcripts, clipboard, audio or secrets.
  */
 function logStartupStage(stage: string): void {
-  console.info('Curekey startup stage', {
+  console.info('Luma startup stage', {
     stage,
     elapsedMs: Date.now() - startupBeganAt
   })

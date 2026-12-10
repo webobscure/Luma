@@ -30,7 +30,9 @@ const IPC = {
   addVocabularyTerm: 'settings:add-vocabulary-term', removeVocabularyTerm: 'settings:remove-vocabulary-term',
   removeHistoryEntry: 'settings:remove-history-entry', clearHistory: 'settings:clear-history',
   upsertTemplate: 'templates:upsert', removeTemplate: 'templates:remove', clearClipboardHistory: 'clipboard-history:clear',
-  exportSettings: 'settings:export', importSettings: 'settings:import', getDiagnosticReport: 'diagnostics:get-report',
+  exportSettings: 'settings:export', importSettings: 'settings:import',
+  listInstalledApplications: 'settings:list-installed-applications', pickApplication: 'settings:pick-application',
+  getDiagnosticReport: 'diagnostics:get-report',
   copyDiagnosticReport: 'diagnostics:copy-report', deleteAllUserData: 'settings:delete-all-user-data',
   copyText: 'settings:copy-text', prepareAsr: 'models:prepare-asr', prepareSmartCorrection: 'models:prepare-smart-correction',
   smartCorrectionStatusChanged: 'models:smart-correction-status-changed', asrStatusChanged: 'models:asr-status-changed',
@@ -43,14 +45,14 @@ const IPC = {
 
 const api: CureVoicerApi = {
   getAppInfo: () => ipcRenderer.invoke(IPC.getAppInfo),
-  setRecordingState: (state: RecordingState) =>
-    ipcRenderer.invoke(IPC.setRecordingState, state),
+  setRecordingState: (state: RecordingState, sessionId?: string) =>
+    ipcRenderer.invoke(IPC.setRecordingState, state, sessionId),
   beginDictation: (sessionId: string) =>
     ipcRenderer.invoke(IPC.beginDictation, sessionId),
   setAudioLevel: (level: number) => ipcRenderer.send(IPC.setAudioLevel, level),
   finishRecording: (payload: PcmRecordingPayload) =>
     ipcRenderer.invoke(IPC.finishRecording, payload),
-  cancelDictation: () => ipcRenderer.invoke(IPC.cancelDictation),
+  cancelDictation: (sessionId?: string) => ipcRenderer.invoke(IPC.cancelDictation, sessionId),
   setOverlayPlacement: (mode: Exclude<OverlayPlacementMode, 'custom'>) =>
     ipcRenderer.invoke(IPC.setOverlayPlacement, mode),
   updatePreferences: (patch: Partial<AppPreferences>) =>
@@ -59,7 +61,7 @@ const api: CureVoicerApi = {
     ipcRenderer.invoke(IPC.requestGlobalInputAccess, options),
   openSystemSettings: (kind: PermissionSettingsKind) =>
     ipcRenderer.invoke(IPC.openSystemSettings, kind),
-  completeOnboarding: () => ipcRenderer.invoke(IPC.completeOnboarding),
+  completeOnboarding: (hideWindow?: boolean) => ipcRenderer.invoke(IPC.completeOnboarding, hideWindow),
   setHotkeyCapture: (active: boolean) =>
     ipcRenderer.invoke(IPC.setHotkeyCapture, active),
   addVocabularyTerm: (term: string) => ipcRenderer.invoke(IPC.addVocabularyTerm, term),
@@ -72,6 +74,8 @@ const api: CureVoicerApi = {
   clearClipboardHistory: () => ipcRenderer.invoke(IPC.clearClipboardHistory),
   exportSettings: () => ipcRenderer.invoke(IPC.exportSettings),
   importSettings: () => ipcRenderer.invoke(IPC.importSettings),
+  listInstalledApplications: () => ipcRenderer.invoke(IPC.listInstalledApplications),
+  pickApplication: () => ipcRenderer.invoke(IPC.pickApplication),
   getDiagnosticReport: () => ipcRenderer.invoke(IPC.getDiagnosticReport),
   copyDiagnosticReport: () => ipcRenderer.invoke(IPC.copyDiagnosticReport),
   deleteAllUserData: () => ipcRenderer.invoke(IPC.deleteAllUserData),

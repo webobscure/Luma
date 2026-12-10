@@ -65,7 +65,9 @@ export function createApplicationServices(mainDirectory: string): ApplicationSer
   ])
   const clipboard = new ElectronClipboardPort()
   const input = new PlatformTextInputService()
-  const activeApplications = new SystemActiveApplicationProvider()
+  const activeApplications = new SystemActiveApplicationProvider(() => process.env.CURE_VOICER_E2E === '1'
+    ? Promise.resolve({ platform: 'darwin', processId: process.pid, applicationId: 'com.luma.e2e', isSecureField: false, capturedAt: new Date().toISOString() })
+    : input.getKeyboardContext())
   const internalEditor = new DeferredInternalEditorPort()
   const insertionLogger = new StructuredLogger('text-insertion', new ConsoleDiagnosticSink())
   const transactions = new ClipboardTransactionManager(clipboard, {

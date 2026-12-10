@@ -12,6 +12,10 @@ process.stdout.write('CVINPUT:{"event":"ready"}\n')
 const lines = readline.createInterface({ input: process.stdin })
 lines.on('line', (line) => {
   const request = JSON.parse(line)
+  if (request.type === 'keyboard-context') {
+    process.stdout.write('CVINPUT:' + JSON.stringify({ id: request.id, context: { applicationId: 'com.notproton.game.2124490', processId: 42, isSecureField: false } }) + '\n')
+    return
+  }
   if (request.type === 'layout') {
     process.stdout.write('CVINPUT:' + JSON.stringify({ id: request.id, layout: 'en' }) + '\n')
     return
@@ -25,6 +29,22 @@ lines.on('line', (line) => {
 `
 
 describe('MacInputHelperClient', () => {
+  it('reads foreground context again for every guard instead of caching an app', async () => {
+    const source = String.raw`
+process.stdout.write('CVINPUT:{"event":"ready"}\n')
+let pid = 40
+require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+  const request = JSON.parse(line)
+  process.stdout.write('CVINPUT:' + JSON.stringify({id:request.id,context:{processId:++pid,isSecureField:false}}) + '\n')
+})
+`
+    const client = new MacInputHelperClient('unused-in-test', () => spawn(process.execPath, ['-e', source], { stdio: ['pipe', 'pipe', 'pipe'] }))
+    try {
+      expect((await client.getKeyboardContext()).processId).toBe(41)
+      expect((await client.getKeyboardContext()).processId).toBe(42)
+    } finally { client.dispose() }
+  })
+
   it('reuses one validated JSON-lines helper for layout and correction requests', async () => {
     let launches = 0
     const client = new MacInputHelperClient('unused-in-test', () => {
@@ -34,6 +54,8 @@ describe('MacInputHelperClient', () => {
       })
     })
 
+    await expect(client.getKeyboardContext()).resolves.toMatchObject({ applicationId: 'com.notproton.game.2124490', processId: 42 })
+    await expect(client.getKeyboardContext()).resolves.toMatchObject({ isSecureField: false })
     await expect(client.getActiveKeyboardLayout()).resolves.toBe('en')
     await expect(client.ensureKeyboardLayout('ru')).resolves.toBeUndefined()
     await expect(client.toggleKeyboardLayout()).resolves.toBe('ru')

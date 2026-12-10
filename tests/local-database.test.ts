@@ -65,6 +65,7 @@ function preferences(): AppPreferences {
     blockedApplicationIds: [],
     keyboardCorrectionScope: 'all-except',
     keyboardCorrectionApplicationIds: [],
+    keyboardCorrectionIgnoredWords: ['ЖБЦ', 'ZBC'],
     transformationPresetId: 'none',
     shortcutDefaultsVersion: 2,
     shortcutBindings: {},

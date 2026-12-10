@@ -1,3 +1,4 @@
+import { isIgnoredCorrectionWord } from '../../shared/keyboard-correction-dictionary'
 import { technicalEnglishWords } from './technical-dictionary'
 import { trigramPlausibility } from './trigram-model'
 import { commonEnglishWords, commonRussianWords } from './common-language-words'
@@ -20,6 +21,7 @@ export interface LayoutCorrection {
 
 export interface LayoutCorrectionOptions {
   allowSingleLetter?: boolean
+  ignoredWords?: readonly string[]
   /**
    * Language the word before this one turned out to be. People write in runs,
    * so it shifts the margin slightly rather than deciding anything.
@@ -155,6 +157,7 @@ export function findLayoutCorrection(
   activeLayout: SupportedKeyboardLayout,
   options: LayoutCorrectionOptions = {}
 ): LayoutCorrection | null {
+  if (isIgnoredCorrectionWord(wordForLayout(strokes, activeLayout), options.ignoredWords)) return null
   // Punctuation-position keys are also Russian letters, so `djj,ot.` converts
   // as a whole to the pronounceable `вообщею`. When dropping that final key
   // leaves a word the dictionary knows, the user typed punctuation instead:

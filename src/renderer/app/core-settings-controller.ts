@@ -51,6 +51,7 @@ const initialPreferences: AppPreferences = {
   blockedApplicationIds: [],
   keyboardCorrectionScope: 'all-except',
   keyboardCorrectionApplicationIds: [],
+  keyboardCorrectionIgnoredWords: [],
   transformationPresetId: 'none',
   shortcutDefaultsVersion: SHORTCUT_DEFAULTS_VERSION,
   shortcutBindings: {},

@@ -1,0 +1,31 @@
+{
+  "version": "0.2.0-beta.2",
+  "installed": true,
+  "verifiedAt": "2026-12-10T11:11:32.561795+00:00",
+  "checks": {
+    "typescriptTests": 402,
+    "rustCoreTests": 25,
+    "electronE2E": 3,
+    "packagedWebKitShortcutMouseCapture": true,
+    "shortcutPreferenceRoundTrip": true,
+    "nativeDictationLifecycle": true,
+    "signatureAndMicrophoneEntitlement": true,
+    "installedUIClickAndF8Save": true
+  },
+  "liveKeyboardVerification": {
+    "status": "user-confirmed-switching-but-reported-selection-without-replacement",
+    "permissionRecognizedByInstalledApp": true,
+    "beforeFixBrowserResult": "руддщ ",
+    "automaticCorrectionAfterFix": false,
+    "layoutSwitchAfterFix": true,
+    "nativeMonitorRunning": true,
+    "microphonePermission": "granted",
+    "automationLimitation": "CUA key events bypass the session event tap; a separate passive session monitor observed no CUA-generated events. Browser text entered by CUA does not verify global keyboard behavior.",
+    "beforeFixBrowserResultIsPhysicalTest": false,
+    "physicalTestEvidence": "User reported that switching works, but automatic correction selects the word and changes layout without replacing it."
+  },
+  "temporaryTestShortcut": null,
+  "originalLayoutShortcut": "Shift+Alt",
+  "backup": "/Users/atfamily/Library/Application Support/Luma Backups/2026-12-10_13-23-59_before-keyboard-fix",
+  "restoredLayoutShortcut": "Shift+Alt"
+}

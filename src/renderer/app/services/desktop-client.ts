@@ -4,6 +4,7 @@ import type {
   EditorCommand,
   DiagnosticReport,
   InternalEditorPayload,
+  InstalledApplication,
   ClipboardHistoryItem,
   TextTemplate,
   UpdateStatus,
@@ -52,6 +53,8 @@ export interface DesktopClient {
   clearClipboardHistory(): Promise<void>
   exportSettings(): Promise<boolean>
   importSettings(): Promise<AppInfo['preferences'] | null>
+  listInstalledApplications(): Promise<InstalledApplication[]>
+  pickApplication(): Promise<InstalledApplication | null>
   getDiagnosticReport(): Promise<DiagnosticReport>
   copyDiagnosticReport(): Promise<void>
   deleteAllUserData(): Promise<void>
@@ -194,6 +197,14 @@ export class ElectronDesktopClient implements DesktopClient {
       if (preferences) this.onPreferencesChanged(preferences)
       return preferences
     })
+  }
+
+  listInstalledApplications(): Promise<InstalledApplication[]> {
+    return this.api.listInstalledApplications()
+  }
+
+  pickApplication(): Promise<InstalledApplication | null> {
+    return this.api.pickApplication()
   }
 
   getDiagnosticReport(): Promise<DiagnosticReport> {

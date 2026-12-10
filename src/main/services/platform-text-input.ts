@@ -43,6 +43,15 @@ export class PlatformTextInputService implements PlatformTextInputPort {
       : null
   }
 
+  async getKeyboardContext(): Promise<ActiveApplicationContext> {
+    if (!this.macInputClient) throw new Error('Native keyboard context is unavailable')
+    return this.macInputClient.getKeyboardContext()
+  }
+  async isPhysicalKeyDown(keycode: number): Promise<boolean | undefined> {
+    if (process.platform !== 'darwin' || !this.macInputClient) return undefined
+    return this.macInputClient.isPhysicalKeyDown(keycode)
+  }
+
   dispose(): void {
     this.macInputClient?.dispose()
   }
@@ -286,12 +295,7 @@ export class PlatformTextInputService implements PlatformTextInputPort {
 
   private async assertMacFrontmostProcess(expectedProcessId?: number): Promise<void> {
     if (!expectedProcessId) return
-    const { stdout } = await execFileAsync(
-      this.macInputBinary,
-      ['keyboard-context'],
-      { timeout: 3_000 }
-    )
-    const parsed: unknown = JSON.parse(stdout)
+    const parsed = await this.getKeyboardContext()
     if (
       typeof parsed !== 'object' ||
       parsed === null ||

@@ -14,26 +14,28 @@ describe('macOS physical keyboard replacement', () => {
       emitKey: (keycode, shiftKey) => { calls.push(`key:${keycode}:${shiftKey}`) }
     })
 
-    expect(calls.slice(0, 2)).toEqual(['layout:ru', 'target'])
-    expect(calls.slice(2, 2 + plan.length)).toEqual(
+    expect(calls.slice(0, 3)).toEqual(['target', 'layout:ru', 'target'])
+    expect(calls.slice(3, 3 + plan.length)).toEqual(
       Array.from({ length: plan.length }, () => 'key:14:false')
     )
     expect(calls).toContain('layout:en')
     expect(calls.at(-1)).toBe('layout:ru')
   })
 
-  it('does not delete anything when focus validation fails', async () => {
+  it('does not switch layout or delete anything when focus validation fails', async () => {
     const emitKey = vi.fn()
+    const ensureLayout = vi.fn(async () => undefined)
     await expect(replaceWithMacPhysicalKeyboard(
       1,
       [{ keycode: 30, shiftKey: false, layout: 'en' }],
       'en',
       {
-        ensureLayout: async () => undefined,
+        ensureLayout,
         assertTarget: async () => { throw new Error('target changed') },
         emitKey
       }
     )).rejects.toThrow('target changed')
+    expect(ensureLayout).not.toHaveBeenCalled()
     expect(emitKey).not.toHaveBeenCalled()
   })
 })

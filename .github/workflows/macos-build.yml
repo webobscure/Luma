@@ -30,11 +30,17 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Install dependencies
         run: npm ci
 
       - name: Verify source
         run: npm run check
+
+      - name: Verify native Rust services
+        run: npm run test:rust
 
       - name: Run Electron E2E
         run: npm run test:e2e
@@ -56,19 +62,15 @@ jobs:
       - name: Verify Developer ID signature
         if: env.CSC_LINK != ''
         run: |
-          codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Curekey.app"
-          spctl --assess --type execute --verbose=4 "release/mac-arm64/Curekey.app"
+          codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Luma.app"
+          spctl --assess --type execute --verbose=4 "release/mac-arm64/Luma.app"
 
       - name: Verify stapled notarization ticket
         if: env.APPLE_API_KEY_P8 != ''
-        run: xcrun stapler validate "release/mac-arm64/Curekey.app"
+        run: xcrun stapler validate "release/mac-arm64/Luma.app"
 
-      - name: Smoke-test packaged macOS app
-        run: |
-          profile="$RUNNER_TEMP/cure-voicer-packaged-smoke"
-          mkdir -p "$profile"
-          CURE_VOICER_SMOKE_TEST=1 CURE_VOICER_SMOKE_USER_DATA="$profile" \
-            "release/mac-arm64/Curekey.app/Contents/MacOS/Curekey"
+      - name: Verify packaged native recording lifecycle
+        run: npm run test:tauri:lifecycle
 
       - name: Generate SHA-256 checksums
         run: shasum -a 256 release/*.dmg release/*.zip > release/SHA256SUMS-macos.txt
@@ -80,7 +82,5 @@ jobs:
           path: |
             release/*.dmg
             release/*.zip
-            release/*.blockmap
-            release/latest-mac.yml
             release/SHA256SUMS-macos.txt
           if-no-files-found: error

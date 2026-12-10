@@ -1,168 +1,111 @@
 import { PcmCaptureSession } from '../modules/dictation/audio-capture-port'
-import type {
-  AudioCapturePort,
-  MicrophoneCaptureOptions
-} from '../modules/dictation/audio-capture-port'
-
+import type { AudioCapturePort, MicrophoneCaptureOptions } from '../modules/dictation/audio-capture-port'
 const TARGET_SAMPLE_RATE = 16_000
 const MICROPHONE_TIMEOUT_MS = 8_000
 const AUDIO_CONTEXT_TIMEOUT_MS = 5_000
-
+interface Capture {
+  id: string; cancelled: boolean; stopping: boolean; rate: number
+  context?: AudioContext; stream?: MediaStream; source?: MediaStreamAudioSourceNode
+  worklet?: AudioWorkletNode; output?: GainNode; session?: PcmCaptureSession; error?: Error
+  flush?: { resolve(): void; reject(error: Error): void }; closing?: Promise<void>
+}
 export class AudioRecorder implements AudioCapturePort {
-  private context: AudioContext | null = null
-  private stream: MediaStream | null = null
-  private source: MediaStreamAudioSourceNode | null = null
-  private worklet: AudioWorkletNode | null = null
-  private silentOutput: GainNode | null = null
-  private sourceSampleRate = TARGET_SAMPLE_RATE
-  private captureSession: PcmCaptureSession | null = null
-  private recordingError: Error | null = null
-  private generation = 0
-  private starting = false
-
+  private active: Capture | null = null
+  private readonly captures = new Map<string, Capture>()
   constructor(private readonly onLevel: (level: number) => void) {}
-
   async start(options: MicrophoneCaptureOptions): Promise<void> {
-    if (this.context || this.starting) throw new Error('Recorder is already running')
-    this.starting = true
-    const generation = ++this.generation
-    const { deviceId, maxDurationMs, sessionId } = options
-
+    if (this.active) throw new Error('Recorder is already running')
+    const capture: Capture = { id: options.sessionId, cancelled: false, stopping: false, rate: TARGET_SAMPLE_RATE }
+    this.active = capture
+    this.captures.set(capture.id, capture)
     try {
-      let microphoneRequestTimedOut = false
-      const microphoneRequest = navigator.mediaDevices.getUserMedia({
-        audio: {
-          ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        }
-      })
-      void microphoneRequest.then(
-        (stream) => {
-          if (microphoneRequestTimedOut) {
-            stream.getTracks().forEach((track) => track.stop())
-          }
-        },
-        () => undefined
-      )
+      await Promise.all([...this.captures.values()].filter(item => item !== capture && item.closing).map(item => item.closing))
+      this.assertCurrent(capture)
+      let expired = false
+      const request = navigator.mediaDevices.getUserMedia({ audio: {
+        ...(options.deviceId ? { deviceId: { exact: options.deviceId } } : {}),
+        channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true
+      } })
+      void request.then(stream => {
+        if (expired || capture.cancelled) stream.getTracks().forEach(track => track.stop())
+      }, () => undefined)
+      let stream: MediaStream
       try {
-        const stream = await withTimeout(
-          microphoneRequest,
-          MICROPHONE_TIMEOUT_MS,
-          'Микрофон не ответил. Проверьте разрешение в системных настройках.'
-        )
-        this.stream = stream
-        this.assertGeneration(generation)
-      } catch (error) {
-        microphoneRequestTimedOut = true
-        throw normalizeMicrophoneError(error, Boolean(deviceId))
-      }
-
-      this.context = new AudioContext({ latencyHint: 'interactive' })
-      this.sourceSampleRate = this.context.sampleRate
-      this.captureSession = new PcmCaptureSession(
-        sessionId,
-        Math.ceil(this.sourceSampleRate * (maxDurationMs / 1_000))
-      )
-      this.recordingError = null
-      if (this.context.state === 'suspended') {
-        await withTimeout(
-          this.context.resume(),
-          AUDIO_CONTEXT_TIMEOUT_MS,
-          'Не удалось активировать аудиосистему.'
-        )
-      }
-      this.assertGeneration(generation)
-      await withTimeout(
-        this.context.audioWorklet.addModule(
-          new URL('./audio-recorder-worklet.js', window.location.href).toString()
-        ),
-        AUDIO_CONTEXT_TIMEOUT_MS,
-        'Не удалось запустить обработку аудио.'
-      )
-      this.assertGeneration(generation)
-
-      this.source = this.context.createMediaStreamSource(this.stream)
-      this.worklet = new AudioWorkletNode(this.context, 'cure-voicer-recorder')
-      this.silentOutput = this.context.createGain()
-      this.silentOutput.gain.value = 0
-      this.worklet.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
-        const samples = new Float32Array(event.data)
-        try {
-          this.captureSession?.append(samples)
-        } catch (error) {
-          this.recordingError =
-            error instanceof Error ? error : new Error('Audio capture failed')
+        stream = await withTimeout(request, MICROPHONE_TIMEOUT_MS, 'Микрофон не ответил. Проверьте разрешение в системных настройках.')
+      } catch (error) { expired = true; throw normalizeMicrophoneError(error, Boolean(options.deviceId)) }
+      if (capture.cancelled) { stream.getTracks().forEach(track => track.stop()); throw new Error('Audio capture was cancelled') }
+      capture.stream = stream
+      this.assertCurrent(capture)
+      const context = capture.context = new AudioContext({ latencyHint: 'interactive' })
+      capture.rate = context.sampleRate
+      capture.session = new PcmCaptureSession(capture.id, Math.ceil(capture.rate * options.maxDurationMs / 1000))
+      if (context.state === 'suspended') await withTimeout(context.resume(), AUDIO_CONTEXT_TIMEOUT_MS, 'Не удалось активировать аудиосистему.')
+      this.assertCurrent(capture)
+      await withTimeout(context.audioWorklet.addModule(new URL('./audio-recorder-worklet.js', window.location.href).toString()), AUDIO_CONTEXT_TIMEOUT_MS, 'Не удалось запустить обработку аудио.')
+      this.assertCurrent(capture)
+      capture.source = context.createMediaStreamSource(stream)
+      const worklet = capture.worklet = new AudioWorkletNode(context, 'cure-voicer-recorder')
+      capture.output = context.createGain()
+      capture.output.gain.value = 0
+      worklet.port.onmessage = (event: MessageEvent<ArrayBuffer | { type: string }>) => {
+        if (capture.cancelled) return
+        if (!(event.data instanceof ArrayBuffer)) {
+          if (event.data.type === 'flushed') capture.flush?.resolve()
           return
         }
-        this.onLevel(calculateRms(samples))
+        if (!capture.stopping && this.active !== capture) return
+        const samples = new Float32Array(event.data)
+        try { capture.session?.append(samples) } catch (error) { capture.error = error instanceof Error ? error : new Error(String(error)); return }
+        if (this.active === capture) this.onLevel(calculateRms(samples))
       }
-
-      this.source.connect(this.worklet)
-      this.worklet.connect(this.silentOutput)
-      this.silentOutput.connect(this.context.destination)
-    } catch (error) {
-      await this.releaseResources()
-      throw error
-    } finally {
-      this.starting = false
+      capture.source.connect(worklet); worklet.connect(capture.output); capture.output.connect(context.destination)
+    } catch (error) { await this.release(capture); throw error }
+  }
+  async stop(sessionId = this.active?.id): Promise<Float32Array> {
+    const capture = sessionId ? this.captures.get(sessionId) : undefined
+    if (!capture?.context || capture.cancelled || capture.stopping) throw new Error('Recorder is not running')
+    capture.stopping = true
+    if (this.active === capture) this.active = null
+    try {
+      capture.source?.disconnect()
+      // FIFO port acknowledgement includes every sample queued before stop.
+      if (capture.worklet) {
+        const flushed = new Promise<void>((resolve, reject) => { capture.flush = { resolve, reject } })
+        capture.worklet.port.postMessage({ type: 'flush' })
+        await withTimeout(flushed, 1_000, 'Не удалось завершить запись аудио.')
+      }
+      if (capture.cancelled) throw new Error('Audio capture was cancelled')
+      if (capture.error) throw capture.error
+      return resampleLinear(capture.session?.finish() ?? new Float32Array(), capture.rate, TARGET_SAMPLE_RATE)
+    } finally { await this.release(capture) }
+  }
+  async pause(): Promise<void> { if (this.active?.context) await this.active.context.suspend() }
+  async resume(): Promise<void> { if (this.active?.context) await this.active.context.resume() }
+  async cancel(sessionId?: string): Promise<void> {
+    const captures = [...this.captures.values()].filter(item => sessionId === undefined || item.id === sessionId)
+    for (const capture of captures) {
+      capture.cancelled = true
+      capture.flush?.reject(new Error('Audio capture was cancelled'))
+      if (this.active === capture) this.active = null
     }
+    await Promise.all(captures.map(capture => this.release(capture)))
   }
-
-  async stop(): Promise<Float32Array> {
-    if (!this.context) throw new Error('Recorder is not running')
-
-    const recordingError = this.recordingError
-
-    const sourceSamples = this.captureSession?.finish() ?? new Float32Array()
-    const result = resampleLinear(
-      sourceSamples,
-      this.sourceSampleRate,
-      TARGET_SAMPLE_RATE
-    )
-
-    await this.releaseResources()
-    if (recordingError) throw recordingError
-    return result
+  private assertCurrent(capture: Capture): void {
+    if (capture.cancelled || this.active !== capture) throw new Error('Audio capture was cancelled')
   }
-
-  async pause(): Promise<void> {
-    if (!this.context) throw new Error('Recorder is not running')
-    if (this.context.state === 'running') await this.context.suspend()
-  }
-
-  async resume(): Promise<void> {
-    if (!this.context) throw new Error('Recorder is not running')
-    if (this.context.state === 'suspended') await this.context.resume()
-  }
-
-  async cancel(): Promise<void> {
-    this.generation += 1
-    await this.releaseResources()
-  }
-
-  private assertGeneration(generation: number): void {
-    if (generation !== this.generation) throw new Error('Audio capture was cancelled')
-  }
-
-  private async releaseResources(): Promise<void> {
-    this.source?.disconnect()
-    this.worklet?.disconnect()
-    this.silentOutput?.disconnect()
-    this.stream?.getTracks().forEach((track) => track.stop())
-    if (this.context && this.context.state !== 'closed') await this.context.close()
-
-    this.context = null
-    this.stream = null
-    this.source = null
-    this.worklet = null
-    this.silentOutput = null
-    this.captureSession?.cancel()
-    this.captureSession = null
-    this.recordingError = null
-    this.onLevel(0)
+  private release(capture: Capture): Promise<void> {
+    if (capture.closing) return capture.closing
+    if (this.active === capture) this.active = null
+    if (capture.worklet) capture.worklet.port.onmessage = null
+    capture.source?.disconnect(); capture.worklet?.disconnect(); capture.output?.disconnect()
+    capture.stream?.getTracks().forEach(track => track.stop())
+    capture.session?.cancel()
+    capture.closing = (async () => {
+      if (capture.context && capture.context.state !== 'closed') await capture.context.close()
+      if (this.captures.get(capture.id) === capture) this.captures.delete(capture.id)
+      if (!this.active) this.onLevel(0)
+    })()
+    return capture.closing
   }
 }
 
@@ -181,7 +124,7 @@ export function normalizeMicrophoneError(error: unknown, requestedSpecificDevice
   }
   if (name === 'NotAllowedError' || name === 'SecurityError') {
     return new MicrophonePermissionError(
-      'Нет доступа к микрофону. Разрешите его для Curekey в системных настройках.'
+      'Нет доступа к микрофону. Разрешите его для Luma в системных настройках.'
     )
   }
   if (name === 'NotReadableError' || name === 'AbortError') {

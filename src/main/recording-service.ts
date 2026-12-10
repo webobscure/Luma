@@ -13,6 +13,7 @@ import type { TextInsertionService } from '../modules/insertion/insertion-servic
 import type { ActiveApplicationProvider } from '../modules/insertion/ports'
 import type { ActiveApplicationContext, InsertionMode } from '../shared/types/insertion'
 import { randomUUID } from 'node:crypto'
+import { throwIfAborted } from '../modules/transcription/provider-registry'
 import type { TransformationRegistry } from '../modules/transformations/transformation-registry'
 import type { VoiceCommandRegistry } from '../modules/commands/voice-command-registry'
 
@@ -68,7 +69,8 @@ export class RecordingService {
     }
 
     await mkdir(this.recordingsDirectory, { recursive: true })
-    const fileName = `dictation-${formatFileTimestamp(new Date())}.wav`
+    throwIfAborted(options.signal)
+    const fileName = `dictation-${formatFileTimestamp(new Date())}-${randomUUID()}.wav`
     const recordingPath = path.join(this.recordingsDirectory, fileName)
     await writeFile(recordingPath, encodeFloat32PcmAsWav(samples, payload.sampleRate))
 
@@ -171,8 +173,10 @@ export class RecordingService {
             return transcript
           })
       }
-      if (transcript) this.previousTranscript = transcript
+      throwIfAborted(options.signal)
       const insertion = await this.insertTranscript(transcript, normalizedText, options)
+      throwIfAborted(options.signal)
+      if (transcript) this.previousTranscript = transcript
 
       return {
         recordingPath: keepRecording ? recordingPath : '',

@@ -58,11 +58,11 @@ export function SettingsShell({
   return <main className="settings-window">
     <aside className="sidebar">
       <div className="sidebar-drag-region" />
-      <div className="sidebar-brand"><div className="app-icon" aria-hidden="true"><img src={logoUrl} alt="" draggable={false} /></div><div><strong>Curekey</strong><span><i /> {t('shell.running')}</span></div></div>
+      <div className="sidebar-brand"><div className="app-icon" aria-hidden="true"><img src={logoUrl} alt="" draggable={false} /></div><div><strong>Luma</strong><span><i /> {t('shell.running')}</span></div></div>
       <nav className="sidebar-nav" aria-label={t('shell.settings')}>
         {paneMeta.map((pane) => <button className={`nav-item${snapshot.activePane === pane.id ? ' is-active' : ''}`} type="button" key={pane.id} onClick={() => controller.select(pane.id)}><span className="nav-symbol" aria-hidden="true">{pane.symbol}</span><span>{t(pane.title)}</span></button>)}
       </nav>
-      <div className="sidebar-footer"><div className="privacy-mini"><span aria-hidden="true">▣</span> {t('shell.private')}</div><span>Curekey {snapshot.version}</span></div>
+      <div className="sidebar-footer"><div className="privacy-mini"><span aria-hidden="true">▣</span> {t('shell.private')}</div><span>Luma {snapshot.version}</span></div>
     </aside>
     <section className="content-area">
       <header className="content-toolbar"><div><h1>{t(current.title)}</h1><p>{t(current.subtitle)}</p></div></header>
