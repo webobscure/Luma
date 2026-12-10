@@ -12,6 +12,8 @@ export interface ActiveApplicationContext {
   windowTitle?: string
   processId?: number
   executablePath?: string
+  /** Native executable path when executablePath identifies a macOS app bundle. */
+  processExecutablePath?: string
   isElevated?: boolean
   isSecureField?: boolean
   capturedAt: string

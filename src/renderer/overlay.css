@@ -74,6 +74,8 @@ body {
 }
 
 .overlay-action {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
   position: relative;
   z-index: 2;
   display: grid;
@@ -148,7 +150,7 @@ body[data-state='error'] .voice-pill {
 
 body[data-state='idle'] .overlay-action,
 body[data-state='error'] .overlay-action,
-body[data-state='transcribing'] .overlay-action {
+body[data-state='transcribing'] .complete-action {
   visibility: hidden;
   opacity: 0;
   transform: scale(0.72);
@@ -156,8 +158,8 @@ body[data-state='transcribing'] .overlay-action {
 }
 
 body[data-state='transcribing'] .voice-pill {
-  width: 54px;
-  grid-template-columns: 0 minmax(46px, 1fr) 0;
+  width: 78px;
+  grid-template-columns: 16px minmax(46px, 1fr) 0;
   gap: 0;
   padding-inline: 4px;
 }

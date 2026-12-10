@@ -4,7 +4,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
-const appPath = process.env.CURE_VOICER_APP_PATH ?? '/Applications/Curekey.app'
+const appPath = process.env.CURE_VOICER_APP_PATH ?? '/Applications/Luma.app'
 const inputBinary = path.join(appPath, 'Contents/Resources/bin/cure-voicer-input')
 
 if (process.platform !== 'darwin') throw new Error('This integration test requires macOS')

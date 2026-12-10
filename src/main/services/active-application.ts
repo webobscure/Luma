@@ -8,14 +8,24 @@ import { parseMacContext } from './mac-application-context'
 const execFileAsync = promisify(execFile)
 
 export class SystemActiveApplicationProvider implements ActiveApplicationProvider {
+  constructor(private readonly readKeyboardContext?: () => Promise<ActiveApplicationContext>) {}
+
   async getActiveApplication(): Promise<ActiveApplicationContext> {
-    if (process.platform === 'darwin') return getMacActiveApplication()
+    // Dictation must start capturing immediately. AppleScript/System Events
+    // can block for seconds on Automation; foreground identity comes from the
+    // same fresh native probe used by the keyboard guard.
+    if (process.platform === 'darwin') return this.getKeyboardCorrectionApplication()
     if (process.platform === 'win32') return getWindowsActiveApplication()
     return { platform: 'unknown', capturedAt: new Date().toISOString() }
   }
 
   async getKeyboardCorrectionApplication(): Promise<ActiveApplicationContext> {
     if (process.platform !== 'darwin') return this.getActiveApplication()
+    if (this.readKeyboardContext) {
+      try { return await this.readKeyboardContext() } catch {
+        // Older helpers and failed starts retain the standalone compatibility path.
+      }
+    }
     const nativeContext = await getMacNativeContext('keyboard-context')
     if (!nativeContext) return getMacActiveApplication()
     return parseMacContext(nativeContext.stdout.toString())

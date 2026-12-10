@@ -1,3 +1,4 @@
+import { RecordingController } from '../modules/dictation/recording-controller'
 import type {
   AsrStatus,
   AppPreferences,
@@ -5,6 +6,8 @@ import type {
   HoldKey,
   OverlayPlacement,
   RecordingState,
+  RecordingResult,
+  RecordingCommand,
   SmartCorrectionStatus
 } from '../shared/contracts'
 import {
@@ -44,9 +47,6 @@ let state: RecordingState = 'idle'
 let recordingStartedAt = 0
 let recordingTimer: number | null = null
 let lastAudioLevelSentAt = 0
-let stopRequestedWhileStarting = false
-let recordingStartInProgress = false
-let activeDictationSessionId: string | null = null
 let appPlatform: NodeJS.Platform = 'darwin'
 let globalInputAvailable = true
 let isCapturingHoldKey = false
@@ -66,6 +66,7 @@ let preferences: AppPreferences = {
   blockedApplicationIds: [],
   keyboardCorrectionScope: 'all-except',
   keyboardCorrectionApplicationIds: [],
+  keyboardCorrectionIgnoredWords: [],
   transformationPresetId: 'none',
   shortcutDefaultsVersion: SHORTCUT_DEFAULTS_VERSION,
   shortcutBindings: { ...defaultShortcutBindings },
@@ -103,53 +104,37 @@ const silenceDetector = new SilenceDetector(() => {
   if (state === 'recording') void finishRecording()
 })
 
-async function setState(nextState: RecordingState, recordingDetail = ''): Promise<void> {
+async function setState(nextState: RecordingState, recordingDetail = '', sessionId?: string): Promise<void> {
   state = nextState
   coreSettingsController.update({ recordingState: nextState, recordingDetail })
   document.body.dataset.state = nextState
   onboardingController.update({ recordingState: nextState })
-  if (api) await api.setRecordingState(nextState)
+  if (api && !api.nativeAudio) await api.setRecordingState(nextState, sessionId)
 }
 
-async function toggleRecording(): Promise<void> {
-  if (!productModeHasDictation(preferences.productMode)) return
-  if (state === 'starting' || state === 'transcribing') return
-
-  if (state === 'recording') {
-    await finishRecording()
-    return
-  }
-
-  await startRecording()
-}
-
-async function startRecording(): Promise<void> {
-  if (state === 'starting' || state === 'recording' || state === 'transcribing') return
-
-  try {
-    stopRequestedWhileStarting = false
-    recordingStartInProgress = true
-    activeDictationSessionId = crypto.randomUUID()
-    await api?.beginDictation(activeDictationSessionId)
-    await setState('starting')
+const recordingController = new RecordingController({
+  begin: async (id) => { if (!api) throw new Error('Desktop API is unavailable'); await api.beginDictation(id) },
+  capture: async (id) => {
     silenceDetector.reset({ silenceMs: preferences.autoStopSilenceMs })
-    await recorder.start({
-      sessionId: activeDictationSessionId,
-      deviceId: preferences.microphoneId,
-      maxDurationMs: 15 * 60_000
-    })
-    recordingStartedAt = performance.now()
-    resultText.textContent = 'Идёт запись…'
-    resultPath.textContent = ''
-    await setState('recording')
-    recordingStartInProgress = false
-    startRecordingTimer()
-    if (stopRequestedWhileStarting) {
-      stopRequestedWhileStarting = false
-      await finishRecording()
-    }
-  } catch (error) {
-    recordingStartInProgress = false
+    await recorder.start({ sessionId: id, deviceId: preferences.microphoneId, maxDurationMs: 15 * 60_000 })
+  },
+  finish: async (id, durationMs) => {
+    const samples = await recorder.stop(id)
+    if (samples.length < 4_800) throw new Error('Запись слишком короткая. Подержите клавишу чуть дольше и произнесите фразу.')
+    if (!api) throw new Error('Desktop API is unavailable')
+    return api.finishRecording({ sessionId: id, samples: new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength), sampleRate: 16_000, durationMs })
+  },
+  cancel: async (id) => { await Promise.all([recorder.cancel(id), api?.cancelDictation(id)]) }
+}, {
+  state: async (next, id) => {
+    if (next !== 'recording') stopRecordingTimer()
+    if (next === 'starting') { resultText.textContent = 'Подключаю микрофон…'; resultPath.textContent = '' }
+    if (next === 'recording') { recordingStartedAt = performance.now(); resultText.textContent = 'Идёт запись…'; startRecordingTimer() }
+    if (next === 'transcribing') resultText.textContent = 'Распознаю…'
+    await setState(next, '', id)
+  },
+  result: renderRecordingResult,
+  error: (error) => {
     if (error instanceof MicrophonePermissionError) {
       microphonePermissionDenied = true
       renderOnboardingPermissions()
@@ -157,99 +142,40 @@ async function startRecording(): Promise<void> {
     }
     showError(error)
   }
+})
+async function toggleRecording(): Promise<void> {
+  if (!productModeHasDictation(preferences.productMode)) return
+  if (api?.nativeAudio) { await api.nativeAudio.command('toggle'); return }
+  await recordingController.toggle()
 }
-
-async function handleRecordingCommand(command: 'toggle' | 'start' | 'stop'): Promise<void> {
-  if (command === 'toggle') {
-    await toggleRecording()
-    return
-  }
-  if (command === 'start') {
-    await startRecording()
-    return
-  }
-  if (recordingStartInProgress || state === 'starting') {
-    stopRequestedWhileStarting = true
-  } else if (state === 'recording') {
-    await finishRecording()
-  }
+async function handleRecordingCommand(command: RecordingCommand): Promise<void> {
+  if (api?.nativeAudio) { await api.nativeAudio.command(typeof command === 'object' ? 'cancel' : command, typeof command === 'object' ? command.sessionId : undefined); return }
+  if (typeof command === 'object') { await recordingController.cancel(command.sessionId); return }
+  if (command === 'stop') { await recordingController.stop(); return }
+  if (!productModeHasDictation(preferences.productMode)) return
+  if (command === 'start') await recordingController.start()
+  else await recordingController.toggle()
 }
-
-async function finishRecording(): Promise<void> {
-  const finishingSessionId = activeDictationSessionId
-  try {
-    stopRecordingTimer()
-    await setState('transcribing')
-    const samples = await recorder.stop()
-    const durationMs = Math.round(performance.now() - recordingStartedAt)
-
-    if (samples.length < 4_800) {
-      resultText.textContent =
-        'Запись слишком короткая. Подержите клавишу чуть дольше и произнесите фразу.'
-      resultPath.textContent = ''
-      await setState('idle')
-      activeDictationSessionId = null
-      return
-    }
-
-    const bytes = new Uint8Array(samples.buffer.slice(0))
-    if (!api) throw new Error('Electron API is unavailable in preview mode')
-    const sessionId = finishingSessionId
-    if (!sessionId) throw new Error('Dictation session is unavailable')
-    const result = await api.finishRecording({
-      sessionId,
-      samples: bytes,
-      sampleRate: 16_000,
-      durationMs
-    })
-    if (activeDictationSessionId !== sessionId) return
-
-    if (result.transcript) {
-      resultText.textContent = result.transcript
-      if (onboardingController.getSnapshot().visible) {
-        onboardingController.update({ transcript: result.transcript })
-      }
-      coreSettingsController.update({
-        recordingDetail: i18n.translate(
-          result.insertion === 'pasted' ? 'general.insertedResult' : 'general.copiedResult',
-          { latency: result.latencyMs }
-        )
-      })
-    } else {
-      resultText.textContent =
-        'Речь не распознана. Попробуйте говорить немного ближе к микрофону.'
-      if (onboardingController.getSnapshot().visible) {
-        onboardingController.update({ transcript: i18n.translate('onboarding.testEmpty') })
-      }
-    }
-    const deliveryLabel =
-      result.insertion === 'pasted'
-        ? 'Текст вставлен'
-        : result.insertion === 'clipboard'
-          ? 'Текст оставлен в буфере обмена'
-          : 'Без вставки'
-    resultPath.textContent = `${deliveryLabel} · ${result.recordingPath}`
-    if (api) {
-      const info = await api.getAppInfo()
-      settingsDataStore.update({ history: info.history })
-    }
-    await setState('idle')
-    activeDictationSessionId = null
-  } catch (error) {
-    if (activeDictationSessionId !== finishingSessionId) return
-    showError(error)
-  }
-}
-
+async function finishRecording(): Promise<void> { if (api?.nativeAudio) { await api.nativeAudio.command('stop'); return }; await recordingController.stop() }
 async function cancelRecording(): Promise<void> {
-  stopRequestedWhileStarting = false
-  stopRecordingTimer()
-  await recorder.cancel()
-  await api?.cancelDictation()
-  activeDictationSessionId = null
-  resultText.textContent = 'Диктовка отменена'
-  resultPath.textContent = ''
-  await setState('idle')
+  if (api?.nativeAudio) { await api.nativeAudio.command('cancel'); return }
+  await recordingController.cancel()
+  if (!recordingController.activeId) { resultText.textContent = 'Диктовка отменена'; resultPath.textContent = '' }
+}
+async function renderRecordingResult(result: RecordingResult): Promise<void> {
+  if (result.transcript) {
+    resultText.textContent = result.transcript
+    if (onboardingController.getSnapshot().visible) onboardingController.update({ transcript: result.transcript })
+    coreSettingsController.update({ recordingDetail: i18n.translate(
+      result.insertion === 'pasted' ? 'general.insertedResult' : result.insertion === 'clipboard' ? 'general.copiedResult' : 'general.editorResult',
+      { latency: result.latencyMs }) })
+  } else {
+    resultText.textContent = 'Речь не распознана. Попробуйте говорить немного ближе к микрофону.'
+    if (onboardingController.getSnapshot().visible) onboardingController.update({ transcript: i18n.translate('onboarding.testEmpty') })
+  }
+  const label = result.insertion === 'pasted' ? 'Текст вставлен' : result.insertion === 'clipboard' ? 'Текст оставлен в буфере обмена' : 'Без вставки'
+  resultPath.textContent = `${label} · ${result.recordingPath}`
+  if (api) { const info = await api.getAppInfo(); settingsDataStore.update({ history: info.history }) }
 }
 
 function showError(error: unknown): void {
@@ -308,7 +234,7 @@ function updateLevel(level: number): void {
   const now = performance.now()
   if (level === 0 || now - lastAudioLevelSentAt >= 32) {
     lastAudioLevelSentAt = now
-    api?.setAudioLevel(level)
+    if (!api?.nativeAudio) api?.setAudioLevel(level)
   }
 }
 
@@ -403,8 +329,12 @@ async function requestOnboardingMicrophone(): Promise<boolean> {
   }
   microphoneUnavailable = false
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    stream.getTracks().forEach((track) => track.stop())
+    if (api?.nativeAudio) {
+      if (!await api.nativeAudio.requestPermission()) throw new DOMException('Microphone access denied', 'NotAllowedError')
+    } else {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      stream.getTracks().forEach((track) => track.stop())
+    }
     microphonePermissionGranted = true
     microphonePermissionDenied = false
     microphoneUnavailable = false
@@ -446,12 +376,11 @@ async function requestOnboardingAccessibility(): Promise<void> {
 async function finishOnboarding(): Promise<void> {
   onboardingController.update({ busy: true })
   try {
-    if (api) preferences = await api.completeOnboarding()
+    const wasFirstRun = onboardingController.getSnapshot().firstRun
+    if (api) preferences = await api.completeOnboarding(wasFirstRun)
     else preferences = { ...preferences, onboardingCompleted: true }
     renderPreferences()
-    const wasFirstRun = onboardingController.getSnapshot().firstRun
     onboardingController.hide()
-    if (wasFirstRun) window.close()
   } catch (error) {
     onboardingController.update({
       busy: false,
@@ -482,6 +411,18 @@ async function updatePreferences(patch: Partial<AppPreferences>): Promise<boolea
 }
 
 async function populateMicrophones(): Promise<void> {
+  if (api?.nativeAudio) {
+    try {
+      const devices = await api.nativeAudio.devices()
+      const permission = await api.nativeAudio.permissionStatus()
+      microphonePermissionGranted = permission === 'granted'
+      microphonePermissionDenied = permission === 'denied' || permission === 'restricted'
+      coreSettingsController.update({ microphones: [{ id: '', label: 'System', available: devices.length > 0 }, ...devices,
+        ...(preferences.microphoneId && !devices.some(device => device.id === preferences.microphoneId) ? [{ id: preferences.microphoneId, label: 'Unavailable microphone', available: false }] : [])] })
+      renderOnboardingPermissions()
+    } catch (error) { console.warn('Could not enumerate native microphones', error) }
+    return
+  }
   if (!navigator.mediaDevices?.enumerateDevices) return
   try {
     const devices = (await navigator.mediaDevices.enumerateDevices()).filter(
@@ -739,6 +680,25 @@ window.addEventListener(
 )
 window.addEventListener('blur', () => void cancelHoldKeyCapture())
 if (api) {
+  if (api.nativeAudio) {
+    let lastRevision = -1
+    const nativeStatus = (snapshot: import('../shared/contracts').NativeRecordingSnapshot): void => {
+      if (snapshot.revision <= lastRevision) return
+      lastRevision = snapshot.revision
+      if (snapshot.state !== 'recording') stopRecordingTimer()
+      if (snapshot.state === 'recording' && state !== 'recording') { recordingStartedAt = performance.now(); startRecordingTimer() }
+      if (snapshot.state === 'starting') { resultText.textContent = 'Подключаю микрофон…'; resultPath.textContent = '' }
+      if (snapshot.state === 'recording') resultText.textContent = 'Идёт запись…'
+      if (snapshot.state === 'transcribing') resultText.textContent = 'Распознаю…'
+      if (snapshot.cancelled) { resultText.textContent = 'Диктовка отменена'; resultPath.textContent = '' }
+      void setState(snapshot.state)
+      if (snapshot.error) showError(new Error(snapshot.error))
+      if (snapshot.result) void renderRecordingResult(snapshot.result)
+    }
+    api.nativeAudio.onStatus(nativeStatus)
+    void api.nativeAudio.status().then(nativeStatus).catch(showError)
+    api.onOverlayAudioLevel(level => coreSettingsController.update({ audioLevel: level }))
+  }
   api.onRecordingCommand((command) => void handleRecordingCommand(command))
   api.onOverlayPlacementChanged(renderOverlayPlacement)
   api.onSmartCorrectionStatusChanged((status) => {

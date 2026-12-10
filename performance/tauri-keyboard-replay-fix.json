@@ -1,0 +1,28 @@
+{
+  "version": "0.2.0-beta.3",
+  "installed": true,
+  "updatedAt": "2026-12-10T15:44:44.478520+00:00",
+  "fix": "Keyboard corrections use guarded tagged Backspace and Unicode replay; AX selection writes were removed from automatic and manual layout correction.",
+  "layoutShortcut": "Shift+Alt",
+  "checks": {
+    "clippyWithWarningsDenied": true,
+    "signatureAndMicrophoneEntitlement": true,
+    "packagedKeyboardReplay": "Physical keyboard verification passed. An attempted self-process WebKit fixture could not read AX focus and was removed; it is not counted as a passing automated test.",
+    "installedBuildUnchangedAfterPermissionRefresh": true,
+    "nativeDictationLifecycle": true,
+    "webkitShortcutMouseCapture": true,
+    "shortcutPreferenceRoundTrip": true
+  },
+  "liveVerification": {
+    "status": "user-confirmed-physical-keyboard-correction",
+    "accessibilityRecognized": true,
+    "nativeInputMonitorRunning": true,
+    "microphonePermission": "granted",
+    "automaticCorrectionVerified": true,
+    "verificationMethod": "Physical keyboard, confirmed by user",
+    "input": "ghbdtn + Space in English layout",
+    "result": "привет ",
+    "selectionAfterCorrection": false
+  },
+  "backup": "/Users/atfamily/Library/Application Support/Luma Backups/2026-12-10_14-28-08_before-keyboard-replay-fix"
+}

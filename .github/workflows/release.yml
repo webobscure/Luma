@@ -74,8 +74,10 @@ jobs:
           printf '%s' "$APPLE_API_KEY_P8" > "$key_path"
           chmod 600 "$key_path"
           echo "APPLE_API_KEY=$key_path" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
       - run: npm run check
+      - run: npm run test:rust
       - run: npm run test:e2e
       - name: Build unsigned macOS beta artifacts
         if: ${{ contains(env.RELEASE_TAG, '-') }}
@@ -95,28 +97,23 @@ jobs:
       - name: Verify Developer ID signature and Gatekeeper
         if: ${{ !contains(env.RELEASE_TAG, '-') }}
         run: |
-          codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Curekey.app"
-          spctl --assess --type execute --verbose=4 "release/mac-arm64/Curekey.app"
+          codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Luma.app"
+          spctl --assess --type execute --verbose=4 "release/mac-arm64/Luma.app"
       - name: Verify notarization
         if: ${{ !contains(env.RELEASE_TAG, '-') }}
         run: |
-          xcrun stapler validate "release/mac-arm64/Curekey.app"
-      - name: Smoke-test packaged app
-        run: |
-          profile="$RUNNER_TEMP/cure-voicer-packaged-smoke"
-          mkdir -p "$profile"
-          CURE_VOICER_SMOKE_TEST=1 CURE_VOICER_SMOKE_USER_DATA="$profile" \
-            "release/mac-arm64/Curekey.app/Contents/MacOS/Curekey"
+          xcrun stapler validate "release/mac-arm64/Luma.app"
+      - name: Verify packaged native recording lifecycle
+        run: npm run test:tauri:lifecycle
+
       - name: Generate checksums
-        run: shasum -a 256 release/*.dmg release/*.zip release/*.blockmap release/latest-mac.yml > release/SHA256SUMS-macos.txt
+        run: shasum -a 256 release/*.dmg release/*.zip > release/SHA256SUMS-macos.txt
       - uses: actions/upload-artifact@v6
         with:
           name: release-macos
           path: |
             release/*.dmg
             release/*.zip
-            release/*.blockmap
-            release/latest-mac.yml
             release/SHA256SUMS-macos.txt
           if-no-files-found: error
 
@@ -175,7 +172,7 @@ jobs:
           New-Item -ItemType Directory -Path $profile -Force | Out-Null
           $env:CURE_VOICER_SMOKE_TEST = '1'
           $env:CURE_VOICER_SMOKE_USER_DATA = $profile
-          $process = Start-Process -FilePath 'release/win-unpacked/Curekey.exe' -Wait -PassThru
+          $process = Start-Process -FilePath 'release/win-unpacked/Luma.exe' -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Packaged smoke test failed: $($process.ExitCode)" }
       - name: Generate checksums
         shell: pwsh
@@ -211,7 +208,6 @@ jobs:
           merge-multiple: true
       - name: Verify complete updater payload
         run: |
-          test -f release/latest-mac.yml
           test -f release/latest.yml
           compgen -G 'release/*.dmg' >/dev/null
           compgen -G 'release/*.zip' >/dev/null
@@ -227,5 +223,5 @@ jobs:
           gh release create "$RELEASE_TAG" release/* \
             --verify-tag \
             --generate-notes \
-            --title "Curekey $RELEASE_TAG" \
+            --title "Luma $RELEASE_TAG" \
             "${flags[@]}"

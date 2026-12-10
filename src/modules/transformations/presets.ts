@@ -10,7 +10,7 @@ import {
   type InstructionTransformationPort
 } from './instruction-transformation'
 
-const instructionPresets = [
+export const instructionPresets = [
   ['punctuation', 'Пунктуация', 'Fix punctuation only. Preserve every word and identifier.'],
   ['spelling', 'Орфография', 'Fix spelling and punctuation without changing meaning.'],
   ['written-style', 'Письменный текст', 'Turn spoken language into concise polished written text.'],

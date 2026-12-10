@@ -1,12 +1,12 @@
 # Privacy
 
-Curekey is designed as a local-first dictation application.
+Luma is designed as a local-first dictation application.
 
 - Microphone audio is processed on the user's device.
 - Parakeet speech recognition runs locally through Core ML on supported Macs
   and ONNX Runtime on Windows x64.
 - Optional Qwen smart correction runs locally.
-- The application does not send recordings or transcripts to a Curekey
+- The application does not send recordings or transcripts to a Luma
   server.
 - An internet connection is used to download selected model files on first use.
 - Dictation history and, when enabled, WAV recordings are stored in the local

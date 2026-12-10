@@ -15,3 +15,13 @@ native/macos-asr/.build/
 .env.*
 !.env.example
 .omc
+
+.tools/
+.performance-cache/
+prototypes/tauri/dist/
+prototypes/tauri/src-tauri/target/
+src-tauri/target/
+src-tauri/binaries/
+src-tauri/gen/
+native/luma-core/target/
+prototypes/tauri/src-tauri/gen/

@@ -1,5 +1,5 @@
 appId: com.curevoicer.desktop
-productName: Curekey
+productName: Luma
 asar: true
 # All native runtime dependencies ship N-API/prebuilt Windows x64 binaries.
 # Rebuilding them is unnecessary and currently breaks on the Windows 2026
@@ -37,18 +37,18 @@ win:
   requestedExecutionLevel: asInvoker
 
 nsis:
-  artifactName: Curekey-${version}-windows-${arch}-setup.${ext}
+  artifactName: Luma-${version}-windows-${arch}-setup.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: Curekey
-  uninstallDisplayName: Curekey
+  shortcutName: Luma
+  uninstallDisplayName: Luma
   deleteAppDataOnUninstall: false
 
 portable:
-  artifactName: Curekey-${version}-windows-${arch}-portable.${ext}
+  artifactName: Luma-${version}-windows-${arch}-portable.${ext}
 
 mac:
   category: public.app-category.productivity
@@ -59,8 +59,8 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
-    NSMicrophoneUsageDescription: Curekey uses the microphone only while you dictate.
-    NSAppleEventsUsageDescription: Curekey uses System Events to paste text when direct input is unavailable.
+    NSMicrophoneUsageDescription: Luma uses the microphone only while you dictate.
+    NSAppleEventsUsageDescription: Luma uses System Events to paste text when direct input is unavailable.
   target:
     - target: dmg
       arch:
@@ -68,7 +68,7 @@ mac:
     - target: zip
       arch:
         - arm64
-  artifactName: Curekey-${version}-macos-${arch}.${ext}
+  artifactName: Luma-${version}-macos-${arch}.${ext}
   extraResources:
     - from: native/macos-asr/.build/release/cure-voicer-asr
       to: bin/cure-voicer-asr

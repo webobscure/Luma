@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import type { AppPreferences, CureVoicerApi } from '../../shared/contracts'
-import brandLogoUrl from '../../../assets/branding/cure-voicer-keycap-c-logo-v3.png'
+import brandLogoUrl from '../../../assets/branding/luma-liquid-glass-icon.png'
 import { I18nProvider } from './i18n/i18n-context'
 import type { I18nStore } from './i18n/i18n-store'
 import { ElectronDesktopClient } from './services/desktop-client'
@@ -29,7 +29,7 @@ export function mountReactFeatures(
   )
 
   if (!api) {
-    appContainer.textContent = 'Curekey settings are available in the desktop application.'
+    appContainer.textContent = 'Luma settings are available in the desktop application.'
     return
   }
 

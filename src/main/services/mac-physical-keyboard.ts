@@ -25,6 +25,9 @@ export async function replaceWithMacPhysicalKeyboard(
     throw new Error('Invalid physical keyboard replacement')
   }
 
+  // A queued correction must not even switch the system layout after focus
+  // has moved to a game. Validate again after selecting the input source.
+  await port.assertTarget()
   await port.ensureLayout(finalLayout)
   await port.assertTarget()
 

@@ -8,14 +8,19 @@
     "noUncheckedIndexedAccess": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "types": ["node", "electron-vite/node"]
+    "types": [
+      "node",
+      "electron-vite/node"
+    ]
   },
   "include": [
     "electron.vite.config.ts",
+    "vite.tauri.config.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
     "src/shared/**/*.ts",
     "src/modules/**/*.ts",
-    "src/platform/**/*.ts"
+    "src/platform/**/*.ts",
+    "native/text-runtime/**/*.ts"
   ]
 }

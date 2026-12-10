@@ -1,0 +1,22 @@
+{
+  "binaryAudioIpc": true,
+  "editorEvent": true,
+  "exceptions": [
+    "API",
+    "WMS",
+    "БД"
+  ],
+  "frontendMounted": true,
+  "globalInputEnabled": true,
+  "history": true,
+  "latencyMs": 260,
+  "nativeAsr": true,
+  "ok": true,
+  "responseTransport": "array-buffer",
+  "templateCrud": true,
+  "transcript": "Что ты думаешь о React? Добавь компонент на TypeScript и проверь переключения и раскладки.",
+  "version": "0.2.0-beta.1",
+  "vocabulary": [
+    "React"
+  ]
+}

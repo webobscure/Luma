@@ -2,7 +2,7 @@
 
 ## NVIDIA Parakeet TDT 0.6B V3
 
-Curekey can download and use NVIDIA's `parakeet-tdt-0.6b-v3` speech
+Luma can download and use NVIDIA's `parakeet-tdt-0.6b-v3` speech
 recognition model and the sherpa-onnx INT8 conversion maintained by the
 Next-gen Kaldi project.
 
@@ -23,7 +23,7 @@ License text: https://www.apache.org/licenses/LICENSE-2.0
 
 ## Qwen3.5-0.8B
 
-Curekey can optionally download the GGUF conversion of Qwen3.5-0.8B for
+Luma can optionally download the GGUF conversion of Qwen3.5-0.8B for
 local transcript correction.
 
 - Original model: https://huggingface.co/Qwen/Qwen3.5-0.8B
@@ -32,3 +32,10 @@ local transcript correction.
 - Copyright: Alibaba Cloud and respective contributors
 
 License text: https://www.apache.org/licenses/LICENSE-2.0
+
+## Native macOS host
+
+The macOS host also uses Tauri (MIT/Apache-2.0), CPAL (Apache-2.0),
+rusqlite (MIT), Tokio (MIT), QuickJS/rquickjs (MIT), and llama.cpp /
+llama-cpp-2 (MIT). Their source license notices are retained in the dependency
+registries and lockfiles. FluidAudio / Core ML remains the speech engine.

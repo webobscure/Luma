@@ -30,6 +30,8 @@ export const IPC = {
   clearClipboardHistory: 'clipboard-history:clear',
   exportSettings: 'settings:export',
   importSettings: 'settings:import',
+  listInstalledApplications: 'settings:list-installed-applications',
+  pickApplication: 'settings:pick-application',
   getDiagnosticReport: 'diagnostics:get-report',
   copyDiagnosticReport: 'diagnostics:copy-report',
   deleteAllUserData: 'settings:delete-all-user-data',
@@ -134,7 +136,7 @@ export type HoldKey =
   | 'f11'
   | 'f12'
 
-export type RecordingCommand = 'toggle' | 'start' | 'stop'
+export type RecordingCommand = 'toggle' | 'start' | 'stop' | { type: 'cancel'; sessionId: string }
 export type OverlayRecordingAction = 'cancel' | 'complete'
 
 export type PermissionSettingsKind = 'microphone' | 'accessibility'
@@ -154,6 +156,7 @@ export interface AppPreferences {
   blockedApplicationIds: string[]
   keyboardCorrectionScope: KeyboardCorrectionScope
   keyboardCorrectionApplicationIds: string[]
+  keyboardCorrectionIgnoredWords: string[]
   transformationPresetId: string
   shortcutDefaultsVersion: number
   shortcutBindings: Record<string, string>
@@ -302,18 +305,43 @@ export interface InternalEditorPayload {
 
 export type EditorCommand = 'undo'
 
+export interface InstalledApplication {
+  name: string
+  /** Value stored in `keyboardCorrectionApplicationIds` for this application. */
+  ruleId: string
+  iconDataUrl?: string
+}
+
+export interface NativeRecordingSnapshot {
+  state: RecordingState
+  sessionId?: string | null
+  revision: number
+  error?: string
+  cancelled?: boolean
+  result?: RecordingResult
+}
+export interface NativeAudioApi {
+  command(command: 'start' | 'stop' | 'toggle' | 'cancel', sessionId?: string): Promise<NativeRecordingSnapshot>
+  status(): Promise<NativeRecordingSnapshot>
+  onStatus(callback: (snapshot: NativeRecordingSnapshot) => void): () => void
+  devices(): Promise<Array<{ id: string; label: string; available: boolean }>>
+  requestPermission(): Promise<boolean>
+  permissionStatus(): Promise<string>
+}
 export interface CureVoicerApi {
+  /** Present when the background host owns capture and recognition. */
+  nativeAudio?: NativeAudioApi
   getAppInfo(): Promise<AppInfo>
-  setRecordingState(state: RecordingState): Promise<void>
+  setRecordingState(state: RecordingState, sessionId?: string): Promise<void>
   beginDictation(sessionId: string): Promise<void>
   setAudioLevel(level: number): void
   finishRecording(payload: PcmRecordingPayload): Promise<RecordingResult>
-  cancelDictation(): Promise<void>
+  cancelDictation(sessionId?: string): Promise<void>
   setOverlayPlacement(mode: Exclude<OverlayPlacementMode, 'custom'>): Promise<OverlayPlacement>
   updatePreferences(patch: Partial<AppPreferences>): Promise<AppPreferences>
   requestGlobalInputAccess(options?: { prompt?: boolean }): Promise<boolean>
   openSystemSettings(kind: PermissionSettingsKind): Promise<void>
-  completeOnboarding(): Promise<AppPreferences>
+  completeOnboarding(hideWindow?: boolean): Promise<AppPreferences>
   setHotkeyCapture(active: boolean): Promise<boolean>
   addVocabularyTerm(term: string): Promise<string[]>
   removeVocabularyTerm(term: string): Promise<string[]>
@@ -324,6 +352,8 @@ export interface CureVoicerApi {
   clearClipboardHistory(): Promise<void>
   exportSettings(): Promise<boolean>
   importSettings(): Promise<AppPreferences | null>
+  listInstalledApplications(): Promise<InstalledApplication[]>
+  pickApplication(): Promise<InstalledApplication | null>
   getDiagnosticReport(): Promise<DiagnosticReport>
   copyDiagnosticReport(): Promise<void>
   deleteAllUserData(): Promise<void>

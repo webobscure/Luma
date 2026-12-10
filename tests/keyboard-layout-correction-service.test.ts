@@ -3,6 +3,67 @@ import type { UiohookKeyboardEvent } from 'uiohook-napi'
 import { KeyboardLayoutCorrectionService } from '../src/main/services/keyboard-layout-correction'
 
 describe('KeyboardLayoutCorrectionService', () => {
+  it.each(['B', 'W', 'BW', 'b', 'w', 'bw'].flatMap((flag) => [12, 74].map((minus) => ({ flag, minus }))))('keeps -$flag intact with minus key $minus through pauses, Shift and Backspace', async ({ flag, minus }) => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+    service.observe(event(minus))
+    service.observe({ ...event(42), shiftKey: true })
+    for (const character of flag) {
+      service.observe(asciiEvent(character))
+      await vi.advanceTimersByTimeAsync(500)
+    }
+    service.observe(event(14))
+    service.observe(asciiEvent(flag.at(-1)!))
+    service.observe(event(57))
+    await vi.advanceTimersByTimeAsync(500)
+    expect(replaceRecentText).not.toHaveBeenCalled()
+    for (const character of 'ghbdtn ') service.observe(asciiEvent(character))
+    await vi.advanceTimersByTimeAsync(8)
+    expect(replaceRecentText).toHaveBeenCalledWith(7, 'привет ', expect.objectContaining({ targetLayout: 'ru' }))
+  })
+
+  it.each(['en', 'ru'] as const)('uses custom dictionary entries in the %s layout', async (layout) => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => layout, replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+    const text = layout === 'en' ? 'ghbdtn' : 'руддщ'
+    const physical = layout === 'en' ? 'ghbdtn' : 'hello'
+    const policy = { scope: 'all-except' as const, applicationIds: [], ignoredWords: [text.toLocaleUpperCase('ru')] }
+    for (const character of physical + ' ') service.observe(asciiEvent(character), policy)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(replaceRecentText).not.toHaveBeenCalled()
+    // Removing the entry immediately allows normal correction again.
+    for (const character of physical + ' ') service.observe(asciiEvent(character))
+    await vi.advanceTimersByTimeAsync(8)
+    expect(replaceRecentText).toHaveBeenCalledOnce()
+  })
+
+  it('cancels a buffered automatic correction on Ctrl+Shift+R', async () => {
+    vi.useFakeTimers()
+    const replaceRecentText = vi.fn(async () => undefined)
+    const service = new KeyboardLayoutCorrectionService(
+      { getActiveKeyboardLayout: async () => 'en', replaceRecentText },
+      { getActiveApplication: async () => ({ platform: 'darwin', processId: 42, isSecureField: false, capturedAt: new Date().toISOString() }) },
+      99
+    )
+    for (const character of 'ghbdtn') service.observe(asciiEvent(character))
+    service.observe({ ...event(29), ctrlKey: true })
+    service.observe({ ...event(42), ctrlKey: true, shiftKey: true })
+    service.observe({ ...event(19), ctrlKey: true, shiftKey: true })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(replaceRecentText).not.toHaveBeenCalled()
+    await expect(service.correctPendingWord()).resolves.toBe(false)
+  })
+
   it.each(['npm run dev', 'npm run dist'])(
     'corrects the developer command %s typed with the Russian layout',
     async (command) => {

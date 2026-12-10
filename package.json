@@ -1,20 +1,20 @@
 {
   "name": "cure-voicer",
-  "version": "0.1.1-beta.18",
+  "version": "0.2.0-beta.3",
   "private": true,
-  "author": "Curekey Contributors",
+  "author": "Luma Contributors",
   "description": "Private, local-first desktop dictation for macOS and Windows.",
   "main": "out/main/index.js",
   "type": "module",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "node scripts/dev-desktop.mjs",
     "build:tray-icons": "node scripts/render-tray-icons.mjs",
     "build:macos-icon": "node scripts/build-macos-icon.mjs",
     "build:windows-icon": "node scripts/build-windows-icon.mjs",
     "build:macos-asr": "node scripts/build-macos-native.mjs",
     "build": "electron-vite build",
-    "lint": "oxlint src tests e2e scripts electron.vite.config.ts playwright.config.ts",
-    "pack:mac": "npm run build:macos-icon && npm run build:tray-icons && npm run build:macos-asr && npm run build && electron-builder --mac --arm64 --config electron-builder.yml --publish never",
+    "lint": "oxlint src tests e2e scripts electron.vite.config.ts vite.tauri.config.ts playwright.config.ts",
+    "pack:mac": "npm run build:macos-asr && node scripts/pack-tauri-macos.mjs",
     "pack:win": "npm run build:windows-icon && npm run build:tray-icons && npm run build && electron-builder --win --x64 --config electron-builder.yml --publish never",
     "pack:win:portable": "npm run build:windows-icon && npm run build:tray-icons && npm run build && electron-builder --win portable --x64 --config electron-builder.yml --publish never",
     "pack:win:nsis": "npm run build:windows-icon && npm run build:tray-icons && npm run build && electron-builder --win nsis --x64 --config electron-builder.yml --publish never",
@@ -26,7 +26,16 @@
     "test:macos-keyboard": "node scripts/test-macos-keyboard-correction.mjs",
     "test:macos-signature": "node scripts/verify-macos-app-signature.mjs",
     "release:verify": "node scripts/verify-release-tag.mjs",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "dev:tauri:ui": "vite --config vite.tauri.config.ts",
+    "build:tauri:ui": "vite build --config vite.tauri.config.ts",
+    "dev:tauri": "node scripts/build-native-text.mjs && node scripts/build-native-layout.mjs && node scripts/prepare-tauri-native.mjs && node scripts/tauri.mjs dev",
+    "pack:tauri:mac": "node scripts/build-native-text.mjs && node scripts/build-native-layout.mjs && node scripts/prepare-tauri-native.mjs && node scripts/tauri.mjs build --bundles app",
+    "test:rust": "node scripts/build-native-text.mjs && node scripts/build-native-layout.mjs && node scripts/rust.mjs test --manifest-path native/luma-core/Cargo.toml && node scripts/rust.mjs test --manifest-path src-tauri/Cargo.toml",
+    "test:tauri:smoke": "node scripts/performance/smoke-tauri.mjs",
+    "dev:electron": "electron-vite dev",
+    "pack:mac:electron": "npm run build:macos-icon && npm run build:tray-icons && npm run build:macos-asr && npm run build && electron-builder --mac --arm64 --config electron-builder.yml --publish never",
+    "test:tauri:lifecycle": "node scripts/performance/smoke-native-lifecycle.mjs"
   },
   "devDependencies": {
     "@electron/notarize": "^3.1.1",
@@ -42,7 +51,8 @@
     "oxlint": "^1.75.0",
     "typescript": "^7.0.2",
     "vite": "^7.3.6",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "@tauri-apps/cli": "^2"
   },
   "dependencies": {
     "electron-updater": "^6.8.9",

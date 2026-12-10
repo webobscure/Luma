@@ -1,0 +1,59 @@
+{
+  "version": "0.2.0-beta.1",
+  "installedApp": "/Applications/Luma.app",
+  "javascriptUnitTests": 402,
+  "rustCoreTests": 23,
+  "rustCaptureTests": 1,
+  "electronE2ETests": 3,
+  "layoutParityCases": 8440,
+  "packagedLifecycle": {
+    "cancelDuringStartup": true,
+    "duplicateFinishCoalesced": true,
+    "hiddenMainWindow": true,
+    "historyEntries": 3,
+    "holdReleaseAfterChordAndMouse": true,
+    "latePreviousResultDiscarded": true,
+    "nativeCaptureController": true,
+    "ok": true,
+    "overlayCancelRecognition": true,
+    "overlayCancelRecording": true,
+    "overlayCompleteButton": true,
+    "releaseDuringStartup": true,
+    "staleCancellationIgnored": true,
+    "transcript": "Native dictation 3"
+  },
+  "profileMigration": {
+    "settingsUnchanged": true,
+    "rowCountsUnchanged": true,
+    "migrationBackupCreated": true,
+    "migrationComplete": true
+  },
+  "audioInputEntitlementVerified": true,
+  "liveGuiPermissions": {
+    "microphone": "granted",
+    "globalInput": true,
+    "globalInputBackend": "native"
+  },
+  "liveGuiRecording": {
+    "microphoneCapture": true,
+    "escapeCancel": true,
+    "overlayCompleteViaComputerUse": true,
+    "overlayCancelViaComputerUse": true,
+    "recognitionCompleted": true,
+    "nextRecordingAfterCancel": true,
+    "editorDelivery": true,
+    "returnedToReady": true,
+    "insertionModeRestored": "keyboard",
+    "modifierOnlyKeySimulation": "not-supported-by-computer-use; covered-by-packaged-lifecycle-tests"
+  },
+  "settingsSemanticallyUnchangedAfterLiveChecks": false,
+  "userDataRowCounts": {
+    "dictation_history": 0,
+    "templates": 0,
+    "clipboard_history": 0
+  },
+  "liveChecksComplete": true,
+  "preferencesUnchangedAfterLiveChecks": true,
+  "vocabularyUnchangedAfterLiveChecks": true,
+  "onlySettingsDifference": "overlay-placement coordinates"
+}

@@ -1,0 +1,3205 @@
+{
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "release": "27.2.0",
+    "cpu": "Apple M4"
+  },
+  "methodology": {
+    "iterations": 5,
+    "idleSamples": 6,
+    "modelSamples": 4,
+    "rss": "Aggregate RSS, includes shared pages; WebKit XPCs attributed by process birth during isolated trial. Not physical footprint.",
+    "latency": "Prepared mono 16 kHz PCM to the same React editor; excludes microphone/hotkey and OS insertion."
+  },
+  "results": [
+    {
+      "backend": "electron",
+      "iteration": 0,
+      "startupMs": 709.038833,
+      "idle": [
+        {
+          "aggregateRssMiB": 399.78125,
+          "cpuPercent": 56.00000000000001,
+          "processes": [
+            {
+              "pid": 92953,
+              "ppid": 92931,
+              "rssKiB": 154960,
+              "cpuPercent": 18.3,
+              "role": "host"
+            },
+            {
+              "pid": 92954,
+              "ppid": 92953,
+              "rssKiB": 92912,
+              "cpuPercent": 16.6,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 92955,
+              "ppid": 92953,
+              "rssKiB": 49856,
+              "cpuPercent": 4.5,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 92957,
+              "ppid": 92953,
+              "rssKiB": 111648,
+              "cpuPercent": 16.6,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 400.140625,
+          "cpuPercent": 21.299999999999997,
+          "processes": [
+            {
+              "pid": 92953,
+              "ppid": 92931,
+              "rssKiB": 155344,
+              "cpuPercent": 8.1,
+              "role": "host"
+            },
+            {
+              "pid": 92954,
+              "ppid": 92953,
+              "rssKiB": 92896,
+              "cpuPercent": 5.8,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 92955,
+              "ppid": 92953,
+              "rssKiB": 49856,
+              "cpuPercent": 1.4,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 92957,
+              "ppid": 92953,
+              "rssKiB": 111648,
+              "cpuPercent": 6,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 400.53125,
+          "cpuPercent": 7.3999999999999995,
+          "processes": [
+            {
+              "pid": 92953,
+              "ppid": 92931,
+              "rssKiB": 155472,
+              "cpuPercent": 3.3,
+              "role": "host"
+            },
+            {
+              "pid": 92954,
+              "ppid": 92953,
+              "rssKiB": 92896,
+              "cpuPercent": 1.8,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 92955,
+              "ppid": 92953,
+              "rssKiB": 50128,
+              "cpuPercent": 0.3,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 92957,
+              "ppid": 92953,
+              "rssKiB": 111648,
+              "cpuPercent": 2,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 400.5625,
+          "cpuPercent": 3.3,
+          "processes": [
+            {
+              "pid": 92953,
+              "ppid": 92931,
+              "rssKiB": 155472,
+              "cpuPercent": 1.5,
+              "role": "host"
+            },
+            {
+              "pid": 92954,
+              "ppid": 92953,
+              "rssKiB": 92896,
+              "cpuPercent": 0.6,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 92955,
+              "ppid": 92953,
+              "rssKiB": 50128,
+              "cpuPercent": 0.5,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 92957,
+              "ppid": 92953,
+              "rssKiB": 111680,
+              "cpuPercent": 0.7,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 400.609375,
+          "cpuPercent": 0.9000000000000001,
+          "processes": [
+            {
+              "pid": 92953,
+              "ppid": 92931,
+              "rssKiB": 155472,
+              "cpuPercent": 0.4,
+              "role": "host"
+            },
+            {
+              "pid": 92954,
+              "ppid": 92953,
+              "rssKiB": 92912,
+              "cpuPercent": 0.2,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 92955,
+              "ppid": 92953,
+              "rssKiB": 50128,
+              "cpuPercent": 0.1,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 92957,
+              "ppid": 92953,
+              "rssKiB": 111712,
+              "cpuPercent": 0.2,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 400.609375,
+          "cpuPercent": 0.1,
+          "processes": [
+            {
+              "pid": 92953,
+              "ppid": 92931,
+              "rssKiB": 155472,
+              "cpuPercent": 0.1,
+              "role": "host"
+            },
+            {
+              "pid": 92954,
+              "ppid": 92953,
+              "rssKiB": 92912,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 92955,
+              "ppid": 92953,
+              "rssKiB": 50128,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 92957,
+              "ppid": 92953,
+              "rssKiB": 111712,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            }
+          ]
+        }
+      ],
+      "model": [],
+      "foregroundFreshnessVerified": true
+    },
+    {
+      "backend": "rust",
+      "iteration": 0,
+      "startupMs": 466.94887500000004,
+      "idle": [
+        {
+          "aggregateRssMiB": 217.203125,
+          "cpuPercent": 44.2,
+          "processes": [
+            {
+              "pid": 93002,
+              "ppid": 92931,
+              "rssKiB": 113792,
+              "cpuPercent": 13.1,
+              "role": "host"
+            },
+            {
+              "pid": 93004,
+              "ppid": 1,
+              "rssKiB": 36432,
+              "cpuPercent": 12.3,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93005,
+              "ppid": 1,
+              "rssKiB": 58704,
+              "cpuPercent": 16.1,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93006,
+              "ppid": 1,
+              "rssKiB": 13488,
+              "cpuPercent": 2.7,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 217.296875,
+          "cpuPercent": 27.3,
+          "processes": [
+            {
+              "pid": 93002,
+              "ppid": 92931,
+              "rssKiB": 113856,
+              "cpuPercent": 8.2,
+              "role": "host"
+            },
+            {
+              "pid": 93004,
+              "ppid": 1,
+              "rssKiB": 36448,
+              "cpuPercent": 7.5,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93005,
+              "ppid": 1,
+              "rssKiB": 58720,
+              "cpuPercent": 9.9,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93006,
+              "ppid": 1,
+              "rssKiB": 13488,
+              "cpuPercent": 1.7,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 217.953125,
+          "cpuPercent": 10.5,
+          "processes": [
+            {
+              "pid": 93002,
+              "ppid": 92931,
+              "rssKiB": 113856,
+              "cpuPercent": 2.7,
+              "role": "host"
+            },
+            {
+              "pid": 93004,
+              "ppid": 1,
+              "rssKiB": 36448,
+              "cpuPercent": 2.3,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93005,
+              "ppid": 1,
+              "rssKiB": 59392,
+              "cpuPercent": 5,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93006,
+              "ppid": 1,
+              "rssKiB": 13488,
+              "cpuPercent": 0.5,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 217.953125,
+          "cpuPercent": 3.6,
+          "processes": [
+            {
+              "pid": 93002,
+              "ppid": 92931,
+              "rssKiB": 113856,
+              "cpuPercent": 1,
+              "role": "host"
+            },
+            {
+              "pid": 93004,
+              "ppid": 1,
+              "rssKiB": 36448,
+              "cpuPercent": 0.6,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93005,
+              "ppid": 1,
+              "rssKiB": 59392,
+              "cpuPercent": 1.9,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93006,
+              "ppid": 1,
+              "rssKiB": 13488,
+              "cpuPercent": 0.1,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 217.953125,
+          "cpuPercent": 1.2,
+          "processes": [
+            {
+              "pid": 93002,
+              "ppid": 92931,
+              "rssKiB": 113856,
+              "cpuPercent": 0.4,
+              "role": "host"
+            },
+            {
+              "pid": 93004,
+              "ppid": 1,
+              "rssKiB": 36448,
+              "cpuPercent": 0.1,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93005,
+              "ppid": 1,
+              "rssKiB": 59392,
+              "cpuPercent": 0.7,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93006,
+              "ppid": 1,
+              "rssKiB": 13488,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 217.9375,
+          "cpuPercent": 0.8,
+          "processes": [
+            {
+              "pid": 93002,
+              "ppid": 92931,
+              "rssKiB": 113840,
+              "cpuPercent": 0.4,
+              "role": "host"
+            },
+            {
+              "pid": 93004,
+              "ppid": 1,
+              "rssKiB": 36448,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93005,
+              "ppid": 1,
+              "rssKiB": 59392,
+              "cpuPercent": 0.4,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93006,
+              "ppid": 1,
+              "rssKiB": 13488,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        }
+      ],
+      "model": [],
+      "foregroundFreshnessVerified": true
+    },
+    {
+      "backend": "rust",
+      "iteration": 1,
+      "startupMs": 391.79612500000076,
+      "idle": [
+        {
+          "aggregateRssMiB": 206.578125,
+          "cpuPercent": 43,
+          "processes": [
+            {
+              "pid": 93064,
+              "ppid": 92931,
+              "rssKiB": 114144,
+              "cpuPercent": 19.6,
+              "role": "host"
+            },
+            {
+              "pid": 93066,
+              "ppid": 1,
+              "rssKiB": 33584,
+              "cpuPercent": 11.7,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93067,
+              "ppid": 1,
+              "rssKiB": 53888,
+              "cpuPercent": 9.6,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93068,
+              "ppid": 1,
+              "rssKiB": 9920,
+              "cpuPercent": 2.1,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 206.625,
+          "cpuPercent": 15.499999999999998,
+          "processes": [
+            {
+              "pid": 93064,
+              "ppid": 92931,
+              "rssKiB": 114160,
+              "cpuPercent": 7.6,
+              "role": "host"
+            },
+            {
+              "pid": 93066,
+              "ppid": 1,
+              "rssKiB": 33600,
+              "cpuPercent": 3.8,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93067,
+              "ppid": 1,
+              "rssKiB": 53904,
+              "cpuPercent": 3.6,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93068,
+              "ppid": 1,
+              "rssKiB": 9920,
+              "cpuPercent": 0.5,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.09375,
+          "cpuPercent": 6,
+          "processes": [
+            {
+              "pid": 93064,
+              "ppid": 92931,
+              "rssKiB": 114160,
+              "cpuPercent": 2.7,
+              "role": "host"
+            },
+            {
+              "pid": 93066,
+              "ppid": 1,
+              "rssKiB": 33600,
+              "cpuPercent": 1.1,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93067,
+              "ppid": 1,
+              "rssKiB": 54384,
+              "cpuPercent": 2.1,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93068,
+              "ppid": 1,
+              "rssKiB": 9920,
+              "cpuPercent": 0.1,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.09375,
+          "cpuPercent": 2.4000000000000004,
+          "processes": [
+            {
+              "pid": 93064,
+              "ppid": 92931,
+              "rssKiB": 114160,
+              "cpuPercent": 1.3,
+              "role": "host"
+            },
+            {
+              "pid": 93066,
+              "ppid": 1,
+              "rssKiB": 33600,
+              "cpuPercent": 0.3,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93067,
+              "ppid": 1,
+              "rssKiB": 54384,
+              "cpuPercent": 0.8,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93068,
+              "ppid": 1,
+              "rssKiB": 9920,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.125,
+          "cpuPercent": 0.7,
+          "processes": [
+            {
+              "pid": 93064,
+              "ppid": 92931,
+              "rssKiB": 114160,
+              "cpuPercent": 0.4,
+              "role": "host"
+            },
+            {
+              "pid": 93066,
+              "ppid": 1,
+              "rssKiB": 33632,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93067,
+              "ppid": 1,
+              "rssKiB": 54384,
+              "cpuPercent": 0.3,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93068,
+              "ppid": 1,
+              "rssKiB": 9920,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.109375,
+          "cpuPercent": 0.30000000000000004,
+          "processes": [
+            {
+              "pid": 93064,
+              "ppid": 92931,
+              "rssKiB": 114144,
+              "cpuPercent": 0.1,
+              "role": "host"
+            },
+            {
+              "pid": 93066,
+              "ppid": 1,
+              "rssKiB": 33632,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93067,
+              "ppid": 1,
+              "rssKiB": 54384,
+              "cpuPercent": 0.2,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93068,
+              "ppid": 1,
+              "rssKiB": 9920,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        }
+      ],
+      "model": [],
+      "foregroundFreshnessVerified": true
+    },
+    {
+      "backend": "electron",
+      "iteration": 1,
+      "startupMs": 377.68416700000125,
+      "idle": [
+        {
+          "aggregateRssMiB": 396.5,
+          "cpuPercent": 47.8,
+          "processes": [
+            {
+              "pid": 93115,
+              "ppid": 92931,
+              "rssKiB": 155488,
+              "cpuPercent": 18.6,
+              "role": "host"
+            },
+            {
+              "pid": 93116,
+              "ppid": 93115,
+              "rssKiB": 89088,
+              "cpuPercent": 13.9,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93117,
+              "ppid": 93115,
+              "rssKiB": 49760,
+              "cpuPercent": 3.9,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93119,
+              "ppid": 93115,
+              "rssKiB": 111680,
+              "cpuPercent": 11.4,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.515625,
+          "cpuPercent": 16.9,
+          "processes": [
+            {
+              "pid": 93115,
+              "ppid": 92931,
+              "rssKiB": 155520,
+              "cpuPercent": 6.9,
+              "role": "host"
+            },
+            {
+              "pid": 93116,
+              "ppid": 93115,
+              "rssKiB": 89072,
+              "cpuPercent": 4.9,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93117,
+              "ppid": 93115,
+              "rssKiB": 49760,
+              "cpuPercent": 1.1,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93119,
+              "ppid": 93115,
+              "rssKiB": 111680,
+              "cpuPercent": 4,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.640625,
+          "cpuPercent": 5.6,
+          "processes": [
+            {
+              "pid": 93115,
+              "ppid": 92931,
+              "rssKiB": 155648,
+              "cpuPercent": 2.4,
+              "role": "host"
+            },
+            {
+              "pid": 93116,
+              "ppid": 93115,
+              "rssKiB": 89072,
+              "cpuPercent": 1.4,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93117,
+              "ppid": 93115,
+              "rssKiB": 49760,
+              "cpuPercent": 0.4,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93119,
+              "ppid": 93115,
+              "rssKiB": 111680,
+              "cpuPercent": 1.4,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 397,
+          "cpuPercent": 2.9,
+          "processes": [
+            {
+              "pid": 93115,
+              "ppid": 92931,
+              "rssKiB": 155648,
+              "cpuPercent": 1.5,
+              "role": "host"
+            },
+            {
+              "pid": 93116,
+              "ppid": 93115,
+              "rssKiB": 89072,
+              "cpuPercent": 0.5,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93117,
+              "ppid": 93115,
+              "rssKiB": 50048,
+              "cpuPercent": 0.5,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93119,
+              "ppid": 93115,
+              "rssKiB": 111760,
+              "cpuPercent": 0.4,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 397,
+          "cpuPercent": 0.7,
+          "processes": [
+            {
+              "pid": 93115,
+              "ppid": 92931,
+              "rssKiB": 155648,
+              "cpuPercent": 0.4,
+              "role": "host"
+            },
+            {
+              "pid": 93116,
+              "ppid": 93115,
+              "rssKiB": 89072,
+              "cpuPercent": 0.1,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93117,
+              "ppid": 93115,
+              "rssKiB": 50048,
+              "cpuPercent": 0.1,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93119,
+              "ppid": 93115,
+              "rssKiB": 111760,
+              "cpuPercent": 0.1,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 397,
+          "cpuPercent": 0.1,
+          "processes": [
+            {
+              "pid": 93115,
+              "ppid": 92931,
+              "rssKiB": 155648,
+              "cpuPercent": 0.1,
+              "role": "host"
+            },
+            {
+              "pid": 93116,
+              "ppid": 93115,
+              "rssKiB": 89072,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93117,
+              "ppid": 93115,
+              "rssKiB": 50048,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93119,
+              "ppid": 93115,
+              "rssKiB": 111760,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            }
+          ]
+        }
+      ],
+      "model": [],
+      "foregroundFreshnessVerified": true
+    },
+    {
+      "backend": "electron",
+      "iteration": 2,
+      "startupMs": 375.7922089999993,
+      "idle": [
+        {
+          "aggregateRssMiB": 396.375,
+          "cpuPercent": 57.7,
+          "processes": [
+            {
+              "pid": 93164,
+              "ppid": 92931,
+              "rssKiB": 155584,
+              "cpuPercent": 22.6,
+              "role": "host"
+            },
+            {
+              "pid": 93165,
+              "ppid": 93164,
+              "rssKiB": 88976,
+              "cpuPercent": 16,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93166,
+              "ppid": 93164,
+              "rssKiB": 49792,
+              "cpuPercent": 5.2,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93168,
+              "ppid": 93164,
+              "rssKiB": 111536,
+              "cpuPercent": 13.9,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.375,
+          "cpuPercent": 20.4,
+          "processes": [
+            {
+              "pid": 93164,
+              "ppid": 92931,
+              "rssKiB": 155600,
+              "cpuPercent": 8,
+              "role": "host"
+            },
+            {
+              "pid": 93165,
+              "ppid": 93164,
+              "rssKiB": 88960,
+              "cpuPercent": 5.8,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93166,
+              "ppid": 93164,
+              "rssKiB": 49792,
+              "cpuPercent": 1.6,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93168,
+              "ppid": 93164,
+              "rssKiB": 111536,
+              "cpuPercent": 5,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.375,
+          "cpuPercent": 6.6000000000000005,
+          "processes": [
+            {
+              "pid": 93164,
+              "ppid": 92931,
+              "rssKiB": 155600,
+              "cpuPercent": 2.7,
+              "role": "host"
+            },
+            {
+              "pid": 93165,
+              "ppid": 93164,
+              "rssKiB": 88960,
+              "cpuPercent": 1.8,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93166,
+              "ppid": 93164,
+              "rssKiB": 49792,
+              "cpuPercent": 0.4,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93168,
+              "ppid": 93164,
+              "rssKiB": 111536,
+              "cpuPercent": 1.7,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.765625,
+          "cpuPercent": 2.6,
+          "processes": [
+            {
+              "pid": 93164,
+              "ppid": 92931,
+              "rssKiB": 155728,
+              "cpuPercent": 1.1,
+              "role": "host"
+            },
+            {
+              "pid": 93165,
+              "ppid": 93164,
+              "rssKiB": 88944,
+              "cpuPercent": 0.6,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93166,
+              "ppid": 93164,
+              "rssKiB": 50048,
+              "cpuPercent": 0.5,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93168,
+              "ppid": 93164,
+              "rssKiB": 111568,
+              "cpuPercent": 0.4,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.828125,
+          "cpuPercent": 0.8999999999999999,
+          "processes": [
+            {
+              "pid": 93164,
+              "ppid": 92931,
+              "rssKiB": 155728,
+              "cpuPercent": 0.4,
+              "role": "host"
+            },
+            {
+              "pid": 93165,
+              "ppid": 93164,
+              "rssKiB": 88976,
+              "cpuPercent": 0.3,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93166,
+              "ppid": 93164,
+              "rssKiB": 50048,
+              "cpuPercent": 0.1,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93168,
+              "ppid": 93164,
+              "rssKiB": 111600,
+              "cpuPercent": 0.1,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.828125,
+          "cpuPercent": 0.4,
+          "processes": [
+            {
+              "pid": 93164,
+              "ppid": 92931,
+              "rssKiB": 155728,
+              "cpuPercent": 0.4,
+              "role": "host"
+            },
+            {
+              "pid": 93165,
+              "ppid": 93164,
+              "rssKiB": 88976,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93166,
+              "ppid": 93164,
+              "rssKiB": 50048,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93168,
+              "ppid": 93164,
+              "rssKiB": 111600,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            }
+          ]
+        }
+      ],
+      "model": [],
+      "foregroundFreshnessVerified": true
+    },
+    {
+      "backend": "rust",
+      "iteration": 2,
+      "startupMs": 395.6580830000021,
+      "idle": [
+        {
+          "aggregateRssMiB": 206.828125,
+          "cpuPercent": 33.5,
+          "processes": [
+            {
+              "pid": 93231,
+              "ppid": 92931,
+              "rssKiB": 113760,
+              "cpuPercent": 14.4,
+              "role": "host"
+            },
+            {
+              "pid": 93233,
+              "ppid": 1,
+              "rssKiB": 33552,
+              "cpuPercent": 9.8,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93234,
+              "ppid": 1,
+              "rssKiB": 54640,
+              "cpuPercent": 7.7,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93235,
+              "ppid": 1,
+              "rssKiB": 9840,
+              "cpuPercent": 1.6,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 206.875,
+          "cpuPercent": 12.8,
+          "processes": [
+            {
+              "pid": 93231,
+              "ppid": 92931,
+              "rssKiB": 113776,
+              "cpuPercent": 6.1,
+              "role": "host"
+            },
+            {
+              "pid": 93233,
+              "ppid": 1,
+              "rssKiB": 33568,
+              "cpuPercent": 3.2,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93234,
+              "ppid": 1,
+              "rssKiB": 54656,
+              "cpuPercent": 3,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93235,
+              "ppid": 1,
+              "rssKiB": 9840,
+              "cpuPercent": 0.5,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.296875,
+          "cpuPercent": 4.3999999999999995,
+          "processes": [
+            {
+              "pid": 93231,
+              "ppid": 92931,
+              "rssKiB": 113776,
+              "cpuPercent": 2,
+              "role": "host"
+            },
+            {
+              "pid": 93233,
+              "ppid": 1,
+              "rssKiB": 33568,
+              "cpuPercent": 0.8,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93234,
+              "ppid": 1,
+              "rssKiB": 55088,
+              "cpuPercent": 1.5,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93235,
+              "ppid": 1,
+              "rssKiB": 9840,
+              "cpuPercent": 0.1,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.296875,
+          "cpuPercent": 2.2,
+          "processes": [
+            {
+              "pid": 93231,
+              "ppid": 92931,
+              "rssKiB": 113776,
+              "cpuPercent": 1.3,
+              "role": "host"
+            },
+            {
+              "pid": 93233,
+              "ppid": 1,
+              "rssKiB": 33568,
+              "cpuPercent": 0.1,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93234,
+              "ppid": 1,
+              "rssKiB": 55088,
+              "cpuPercent": 0.8,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93235,
+              "ppid": 1,
+              "rssKiB": 9840,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.28125,
+          "cpuPercent": 0.9,
+          "processes": [
+            {
+              "pid": 93231,
+              "ppid": 92931,
+              "rssKiB": 113760,
+              "cpuPercent": 0.4,
+              "role": "host"
+            },
+            {
+              "pid": 93233,
+              "ppid": 1,
+              "rssKiB": 33568,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93234,
+              "ppid": 1,
+              "rssKiB": 55088,
+              "cpuPercent": 0.5,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93235,
+              "ppid": 1,
+              "rssKiB": 9840,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.28125,
+          "cpuPercent": 0.8,
+          "processes": [
+            {
+              "pid": 93231,
+              "ppid": 92931,
+              "rssKiB": 113760,
+              "cpuPercent": 0.6,
+              "role": "host"
+            },
+            {
+              "pid": 93233,
+              "ppid": 1,
+              "rssKiB": 33568,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93234,
+              "ppid": 1,
+              "rssKiB": 55088,
+              "cpuPercent": 0.2,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93235,
+              "ppid": 1,
+              "rssKiB": 9840,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        }
+      ],
+      "model": [],
+      "foregroundFreshnessVerified": true
+    },
+    {
+      "backend": "rust",
+      "iteration": 3,
+      "startupMs": 421.51487500000076,
+      "idle": [
+        {
+          "aggregateRssMiB": 207.265625,
+          "cpuPercent": 38,
+          "processes": [
+            {
+              "pid": 93282,
+              "ppid": 92931,
+              "rssKiB": 114096,
+              "cpuPercent": 16.7,
+              "role": "host"
+            },
+            {
+              "pid": 93284,
+              "ppid": 1,
+              "rssKiB": 33632,
+              "cpuPercent": 10.6,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93285,
+              "ppid": 1,
+              "rssKiB": 53968,
+              "cpuPercent": 9,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93286,
+              "ppid": 1,
+              "rssKiB": 10544,
+              "cpuPercent": 1.7,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.3125,
+          "cpuPercent": 13.7,
+          "processes": [
+            {
+              "pid": 93282,
+              "ppid": 92931,
+              "rssKiB": 114096,
+              "cpuPercent": 6.4,
+              "role": "host"
+            },
+            {
+              "pid": 93284,
+              "ppid": 1,
+              "rssKiB": 33648,
+              "cpuPercent": 3.5,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93285,
+              "ppid": 1,
+              "rssKiB": 54000,
+              "cpuPercent": 3.3,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93286,
+              "ppid": 1,
+              "rssKiB": 10544,
+              "cpuPercent": 0.5,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.78125,
+          "cpuPercent": 5.3,
+          "processes": [
+            {
+              "pid": 93282,
+              "ppid": 92931,
+              "rssKiB": 114096,
+              "cpuPercent": 2.4,
+              "role": "host"
+            },
+            {
+              "pid": 93284,
+              "ppid": 1,
+              "rssKiB": 33648,
+              "cpuPercent": 0.9,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93285,
+              "ppid": 1,
+              "rssKiB": 54480,
+              "cpuPercent": 1.8,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93286,
+              "ppid": 1,
+              "rssKiB": 10544,
+              "cpuPercent": 0.2,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.796875,
+          "cpuPercent": 2.2,
+          "processes": [
+            {
+              "pid": 93282,
+              "ppid": 92931,
+              "rssKiB": 114096,
+              "cpuPercent": 1.2,
+              "role": "host"
+            },
+            {
+              "pid": 93284,
+              "ppid": 1,
+              "rssKiB": 33648,
+              "cpuPercent": 0.2,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93285,
+              "ppid": 1,
+              "rssKiB": 54496,
+              "cpuPercent": 0.8,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93286,
+              "ppid": 1,
+              "rssKiB": 10544,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.8125,
+          "cpuPercent": 1,
+          "processes": [
+            {
+              "pid": 93282,
+              "ppid": 92931,
+              "rssKiB": 114080,
+              "cpuPercent": 0.7,
+              "role": "host"
+            },
+            {
+              "pid": 93284,
+              "ppid": 1,
+              "rssKiB": 33680,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93285,
+              "ppid": 1,
+              "rssKiB": 54496,
+              "cpuPercent": 0.3,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93286,
+              "ppid": 1,
+              "rssKiB": 10544,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.8125,
+          "cpuPercent": 0.4,
+          "processes": [
+            {
+              "pid": 93282,
+              "ppid": 92931,
+              "rssKiB": 114080,
+              "cpuPercent": 0.2,
+              "role": "host"
+            },
+            {
+              "pid": 93284,
+              "ppid": 1,
+              "rssKiB": 33680,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93285,
+              "ppid": 1,
+              "rssKiB": 54496,
+              "cpuPercent": 0.2,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93286,
+              "ppid": 1,
+              "rssKiB": 10544,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        }
+      ],
+      "model": [],
+      "foregroundFreshnessVerified": true
+    },
+    {
+      "backend": "electron",
+      "iteration": 3,
+      "startupMs": 373.0177500000027,
+      "idle": [
+        {
+          "aggregateRssMiB": 396.046875,
+          "cpuPercent": 50.2,
+          "processes": [
+            {
+              "pid": 93333,
+              "ppid": 92931,
+              "rssKiB": 155456,
+              "cpuPercent": 19.1,
+              "role": "host"
+            },
+            {
+              "pid": 93334,
+              "ppid": 93333,
+              "rssKiB": 88736,
+              "cpuPercent": 14.4,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93335,
+              "ppid": 93333,
+              "rssKiB": 49728,
+              "cpuPercent": 4.1,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93337,
+              "ppid": 93333,
+              "rssKiB": 111632,
+              "cpuPercent": 12.6,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.0625,
+          "cpuPercent": 17.6,
+          "processes": [
+            {
+              "pid": 93333,
+              "ppid": 92931,
+              "rssKiB": 155488,
+              "cpuPercent": 6.9,
+              "role": "host"
+            },
+            {
+              "pid": 93334,
+              "ppid": 93333,
+              "rssKiB": 88720,
+              "cpuPercent": 5.1,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93335,
+              "ppid": 93333,
+              "rssKiB": 49728,
+              "cpuPercent": 1.2,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93337,
+              "ppid": 93333,
+              "rssKiB": 111632,
+              "cpuPercent": 4.4,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.0625,
+          "cpuPercent": 5.6,
+          "processes": [
+            {
+              "pid": 93333,
+              "ppid": 92931,
+              "rssKiB": 155488,
+              "cpuPercent": 2.2,
+              "role": "host"
+            },
+            {
+              "pid": 93334,
+              "ppid": 93333,
+              "rssKiB": 88720,
+              "cpuPercent": 1.5,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93335,
+              "ppid": 93333,
+              "rssKiB": 49728,
+              "cpuPercent": 0.3,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93337,
+              "ppid": 93333,
+              "rssKiB": 111632,
+              "cpuPercent": 1.6,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.515625,
+          "cpuPercent": 2.7,
+          "processes": [
+            {
+              "pid": 93333,
+              "ppid": 92931,
+              "rssKiB": 155664,
+              "cpuPercent": 1.3,
+              "role": "host"
+            },
+            {
+              "pid": 93334,
+              "ppid": 93333,
+              "rssKiB": 88720,
+              "cpuPercent": 0.5,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93335,
+              "ppid": 93333,
+              "rssKiB": 49984,
+              "cpuPercent": 0.3,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93337,
+              "ppid": 93333,
+              "rssKiB": 111664,
+              "cpuPercent": 0.6,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.5625,
+          "cpuPercent": 0.7000000000000001,
+          "processes": [
+            {
+              "pid": 93333,
+              "ppid": 92931,
+              "rssKiB": 155664,
+              "cpuPercent": 0.4,
+              "role": "host"
+            },
+            {
+              "pid": 93334,
+              "ppid": 93333,
+              "rssKiB": 88736,
+              "cpuPercent": 0.2,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93335,
+              "ppid": 93333,
+              "rssKiB": 49984,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93337,
+              "ppid": 93333,
+              "rssKiB": 111696,
+              "cpuPercent": 0.1,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.5625,
+          "cpuPercent": 0.1,
+          "processes": [
+            {
+              "pid": 93333,
+              "ppid": 92931,
+              "rssKiB": 155664,
+              "cpuPercent": 0.1,
+              "role": "host"
+            },
+            {
+              "pid": 93334,
+              "ppid": 93333,
+              "rssKiB": 88736,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93335,
+              "ppid": 93333,
+              "rssKiB": 49984,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93337,
+              "ppid": 93333,
+              "rssKiB": 111696,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            }
+          ]
+        }
+      ],
+      "model": [],
+      "foregroundFreshnessVerified": true
+    },
+    {
+      "backend": "electron",
+      "iteration": 4,
+      "startupMs": 371.51379200000156,
+      "idle": [
+        {
+          "aggregateRssMiB": 396.34375,
+          "cpuPercent": 58.900000000000006,
+          "processes": [
+            {
+              "pid": 93385,
+              "ppid": 92931,
+              "rssKiB": 155600,
+              "cpuPercent": 23.2,
+              "role": "host"
+            },
+            {
+              "pid": 93386,
+              "ppid": 93385,
+              "rssKiB": 88976,
+              "cpuPercent": 15.9,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93387,
+              "ppid": 93385,
+              "rssKiB": 49744,
+              "cpuPercent": 5.1,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93389,
+              "ppid": 93385,
+              "rssKiB": 111536,
+              "cpuPercent": 14.7,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.34375,
+          "cpuPercent": 20.5,
+          "processes": [
+            {
+              "pid": 93385,
+              "ppid": 92931,
+              "rssKiB": 155616,
+              "cpuPercent": 8,
+              "role": "host"
+            },
+            {
+              "pid": 93386,
+              "ppid": 93385,
+              "rssKiB": 88960,
+              "cpuPercent": 5.8,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93387,
+              "ppid": 93385,
+              "rssKiB": 49744,
+              "cpuPercent": 1.5,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93389,
+              "ppid": 93385,
+              "rssKiB": 111536,
+              "cpuPercent": 5.2,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.34375,
+          "cpuPercent": 6.800000000000001,
+          "processes": [
+            {
+              "pid": 93385,
+              "ppid": 92931,
+              "rssKiB": 155616,
+              "cpuPercent": 2.7,
+              "role": "host"
+            },
+            {
+              "pid": 93386,
+              "ppid": 93385,
+              "rssKiB": 88960,
+              "cpuPercent": 1.8,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93387,
+              "ppid": 93385,
+              "rssKiB": 49744,
+              "cpuPercent": 0.4,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93389,
+              "ppid": 93385,
+              "rssKiB": 111536,
+              "cpuPercent": 1.9,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.90625,
+          "cpuPercent": 3,
+          "processes": [
+            {
+              "pid": 93385,
+              "ppid": 92931,
+              "rssKiB": 155808,
+              "cpuPercent": 1.4,
+              "role": "host"
+            },
+            {
+              "pid": 93386,
+              "ppid": 93385,
+              "rssKiB": 88992,
+              "cpuPercent": 0.6,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93387,
+              "ppid": 93385,
+              "rssKiB": 50016,
+              "cpuPercent": 0.5,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93389,
+              "ppid": 93385,
+              "rssKiB": 111616,
+              "cpuPercent": 0.5,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.90625,
+          "cpuPercent": 1,
+          "processes": [
+            {
+              "pid": 93385,
+              "ppid": 92931,
+              "rssKiB": 155808,
+              "cpuPercent": 0.5,
+              "role": "host"
+            },
+            {
+              "pid": 93386,
+              "ppid": 93385,
+              "rssKiB": 88992,
+              "cpuPercent": 0.2,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93387,
+              "ppid": 93385,
+              "rssKiB": 50016,
+              "cpuPercent": 0.1,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93389,
+              "ppid": 93385,
+              "rssKiB": 111616,
+              "cpuPercent": 0.2,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.90625,
+          "cpuPercent": 0.4,
+          "processes": [
+            {
+              "pid": 93385,
+              "ppid": 92931,
+              "rssKiB": 155808,
+              "cpuPercent": 0.4,
+              "role": "host"
+            },
+            {
+              "pid": 93386,
+              "ppid": 93385,
+              "rssKiB": 88992,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93387,
+              "ppid": 93385,
+              "rssKiB": 50016,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93389,
+              "ppid": 93385,
+              "rssKiB": 111616,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            }
+          ]
+        }
+      ],
+      "model": [],
+      "foregroundFreshnessVerified": true
+    },
+    {
+      "backend": "rust",
+      "iteration": 4,
+      "startupMs": 377.25341599999956,
+      "idle": [
+        {
+          "aggregateRssMiB": 206.359375,
+          "cpuPercent": 33.2,
+          "processes": [
+            {
+              "pid": 93434,
+              "ppid": 92931,
+              "rssKiB": 113424,
+              "cpuPercent": 14.2,
+              "role": "host"
+            },
+            {
+              "pid": 93436,
+              "ppid": 1,
+              "rssKiB": 33456,
+              "cpuPercent": 9.8,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93437,
+              "ppid": 1,
+              "rssKiB": 53968,
+              "cpuPercent": 7.7,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93438,
+              "ppid": 1,
+              "rssKiB": 10464,
+              "cpuPercent": 1.5,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 206.453125,
+          "cpuPercent": 12.4,
+          "processes": [
+            {
+              "pid": 93434,
+              "ppid": 92931,
+              "rssKiB": 113488,
+              "cpuPercent": 5.6,
+              "role": "host"
+            },
+            {
+              "pid": 93436,
+              "ppid": 1,
+              "rssKiB": 33472,
+              "cpuPercent": 3.2,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93437,
+              "ppid": 1,
+              "rssKiB": 53984,
+              "cpuPercent": 3.2,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93438,
+              "ppid": 1,
+              "rssKiB": 10464,
+              "cpuPercent": 0.4,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207,
+          "cpuPercent": 4.6,
+          "processes": [
+            {
+              "pid": 93434,
+              "ppid": 92931,
+              "rssKiB": 113488,
+              "cpuPercent": 2.4,
+              "role": "host"
+            },
+            {
+              "pid": 93436,
+              "ppid": 1,
+              "rssKiB": 33472,
+              "cpuPercent": 0.7,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93437,
+              "ppid": 1,
+              "rssKiB": 54544,
+              "cpuPercent": 1.4,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93438,
+              "ppid": 1,
+              "rssKiB": 10464,
+              "cpuPercent": 0.1,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207,
+          "cpuPercent": 2.3,
+          "processes": [
+            {
+              "pid": 93434,
+              "ppid": 92931,
+              "rssKiB": 113488,
+              "cpuPercent": 1.4,
+              "role": "host"
+            },
+            {
+              "pid": 93436,
+              "ppid": 1,
+              "rssKiB": 33472,
+              "cpuPercent": 0.2,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93437,
+              "ppid": 1,
+              "rssKiB": 54544,
+              "cpuPercent": 0.7,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93438,
+              "ppid": 1,
+              "rssKiB": 10464,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 206.984375,
+          "cpuPercent": 0.6,
+          "processes": [
+            {
+              "pid": 93434,
+              "ppid": 92931,
+              "rssKiB": 113472,
+              "cpuPercent": 0.3,
+              "role": "host"
+            },
+            {
+              "pid": 93436,
+              "ppid": 1,
+              "rssKiB": 33472,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93437,
+              "ppid": 1,
+              "rssKiB": 54544,
+              "cpuPercent": 0.3,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93438,
+              "ppid": 1,
+              "rssKiB": 10464,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 206.984375,
+          "cpuPercent": 0.30000000000000004,
+          "processes": [
+            {
+              "pid": 93434,
+              "ppid": 92931,
+              "rssKiB": 113472,
+              "cpuPercent": 0.1,
+              "role": "host"
+            },
+            {
+              "pid": 93436,
+              "ppid": 1,
+              "rssKiB": 33472,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93437,
+              "ppid": 1,
+              "rssKiB": 54544,
+              "cpuPercent": 0.2,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93438,
+              "ppid": 1,
+              "rssKiB": 10464,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        }
+      ],
+      "model": [],
+      "foregroundFreshnessVerified": true
+    },
+    {
+      "backend": "electron",
+      "iteration": "asr",
+      "startupMs": 375.3368750000009,
+      "idle": [
+        {
+          "aggregateRssMiB": 396.6875,
+          "cpuPercent": 66.30000000000001,
+          "processes": [
+            {
+              "pid": 93484,
+              "ppid": 92931,
+              "rssKiB": 155680,
+              "cpuPercent": 24.6,
+              "role": "host"
+            },
+            {
+              "pid": 93485,
+              "ppid": 93484,
+              "rssKiB": 89136,
+              "cpuPercent": 17.8,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93486,
+              "ppid": 93484,
+              "rssKiB": 49712,
+              "cpuPercent": 6.4,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93488,
+              "ppid": 93484,
+              "rssKiB": 111680,
+              "cpuPercent": 17.5,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.71875,
+          "cpuPercent": 24.9,
+          "processes": [
+            {
+              "pid": 93484,
+              "ppid": 92931,
+              "rssKiB": 155728,
+              "cpuPercent": 9.9,
+              "role": "host"
+            },
+            {
+              "pid": 93485,
+              "ppid": 93484,
+              "rssKiB": 89120,
+              "cpuPercent": 6.4,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93486,
+              "ppid": 93484,
+              "rssKiB": 49712,
+              "cpuPercent": 2,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93488,
+              "ppid": 93484,
+              "rssKiB": 111680,
+              "cpuPercent": 6.6,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 396.765625,
+          "cpuPercent": 6.1,
+          "processes": [
+            {
+              "pid": 93484,
+              "ppid": 92931,
+              "rssKiB": 155760,
+              "cpuPercent": 2.9,
+              "role": "host"
+            },
+            {
+              "pid": 93485,
+              "ppid": 93484,
+              "rssKiB": 89120,
+              "cpuPercent": 1.2,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93486,
+              "ppid": 93484,
+              "rssKiB": 49712,
+              "cpuPercent": 0.4,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93488,
+              "ppid": 93484,
+              "rssKiB": 111696,
+              "cpuPercent": 1.6,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 397.234375,
+          "cpuPercent": 3.5,
+          "processes": [
+            {
+              "pid": 93484,
+              "ppid": 92931,
+              "rssKiB": 155936,
+              "cpuPercent": 2,
+              "role": "host"
+            },
+            {
+              "pid": 93485,
+              "ppid": 93484,
+              "rssKiB": 89120,
+              "cpuPercent": 0.5,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93486,
+              "ppid": 93484,
+              "rssKiB": 49968,
+              "cpuPercent": 0.3,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93488,
+              "ppid": 93484,
+              "rssKiB": 111744,
+              "cpuPercent": 0.7,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 397.375,
+          "cpuPercent": 2.3000000000000003,
+          "processes": [
+            {
+              "pid": 93484,
+              "ppid": 92931,
+              "rssKiB": 156000,
+              "cpuPercent": 1.8,
+              "role": "host"
+            },
+            {
+              "pid": 93485,
+              "ppid": 93484,
+              "rssKiB": 89136,
+              "cpuPercent": 0.1,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93486,
+              "ppid": 93484,
+              "rssKiB": 49968,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93488,
+              "ppid": 93484,
+              "rssKiB": 111808,
+              "cpuPercent": 0.4,
+              "role": "renderer/GPU"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 397.375,
+          "cpuPercent": 1,
+          "processes": [
+            {
+              "pid": 93484,
+              "ppid": 92931,
+              "rssKiB": 156000,
+              "cpuPercent": 0.7,
+              "role": "host"
+            },
+            {
+              "pid": 93485,
+              "ppid": 93484,
+              "rssKiB": 89136,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93486,
+              "ppid": 93484,
+              "rssKiB": 49968,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93488,
+              "ppid": 93484,
+              "rssKiB": 111808,
+              "cpuPercent": 0.3,
+              "role": "renderer/GPU"
+            }
+          ]
+        }
+      ],
+      "model": [
+        {
+          "aggregateRssMiB": 550.953125,
+          "cpuPercent": 34.6,
+          "processes": [
+            {
+              "pid": 93484,
+              "ppid": 92931,
+              "rssKiB": 180800,
+              "cpuPercent": 1.3,
+              "role": "host"
+            },
+            {
+              "pid": 93485,
+              "ppid": 93484,
+              "rssKiB": 90000,
+              "cpuPercent": 1,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93486,
+              "ppid": 93484,
+              "rssKiB": 49968,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93488,
+              "ppid": 93484,
+              "rssKiB": 140240,
+              "cpuPercent": 4.4,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93529,
+              "ppid": 93484,
+              "rssKiB": 24512,
+              "cpuPercent": 0,
+              "role": "input"
+            },
+            {
+              "pid": 93530,
+              "ppid": 93484,
+              "rssKiB": 78656,
+              "cpuPercent": 27.9,
+              "role": "ASR"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 550.96875,
+          "cpuPercent": 12.6,
+          "processes": [
+            {
+              "pid": 93484,
+              "ppid": 92931,
+              "rssKiB": 180800,
+              "cpuPercent": 0.5,
+              "role": "host"
+            },
+            {
+              "pid": 93485,
+              "ppid": 93484,
+              "rssKiB": 89984,
+              "cpuPercent": 0.4,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93486,
+              "ppid": 93484,
+              "rssKiB": 49968,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93488,
+              "ppid": 93484,
+              "rssKiB": 140272,
+              "cpuPercent": 1.7,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93529,
+              "ppid": 93484,
+              "rssKiB": 24512,
+              "cpuPercent": 0,
+              "role": "input"
+            },
+            {
+              "pid": 93530,
+              "ppid": 93484,
+              "rssKiB": 78656,
+              "cpuPercent": 10,
+              "role": "ASR"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 550.96875,
+          "cpuPercent": 4.5,
+          "processes": [
+            {
+              "pid": 93484,
+              "ppid": 92931,
+              "rssKiB": 180800,
+              "cpuPercent": 0.7,
+              "role": "host"
+            },
+            {
+              "pid": 93485,
+              "ppid": 93484,
+              "rssKiB": 89984,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93486,
+              "ppid": 93484,
+              "rssKiB": 49968,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93488,
+              "ppid": 93484,
+              "rssKiB": 140272,
+              "cpuPercent": 0.5,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93529,
+              "ppid": 93484,
+              "rssKiB": 24512,
+              "cpuPercent": 0,
+              "role": "input"
+            },
+            {
+              "pid": 93530,
+              "ppid": 93484,
+              "rssKiB": 78656,
+              "cpuPercent": 3.3,
+              "role": "ASR"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 550.96875,
+          "cpuPercent": 1.2000000000000002,
+          "processes": [
+            {
+              "pid": 93484,
+              "ppid": 92931,
+              "rssKiB": 180800,
+              "cpuPercent": 0.2,
+              "role": "host"
+            },
+            {
+              "pid": 93485,
+              "ppid": 93484,
+              "rssKiB": 89984,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93486,
+              "ppid": 93484,
+              "rssKiB": 49968,
+              "cpuPercent": 0,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93488,
+              "ppid": 93484,
+              "rssKiB": 140272,
+              "cpuPercent": 0.1,
+              "role": "renderer/GPU"
+            },
+            {
+              "pid": 93529,
+              "ppid": 93484,
+              "rssKiB": 24512,
+              "cpuPercent": 0,
+              "role": "input"
+            },
+            {
+              "pid": 93530,
+              "ppid": 93484,
+              "rssKiB": 78656,
+              "cpuPercent": 0.9,
+              "role": "ASR"
+            }
+          ]
+        }
+      ],
+      "result": {
+        "backend": "Electron",
+        "results": [
+          {
+            "fixture": "russian",
+            "iteration": 0,
+            "text": "Что ты думаешь о React? Добавь компонент на TypeScript и проверь переключения и раскладки.",
+            "prepareMs": 2.0242920000000595,
+            "asrMs": 88.95804199999975,
+            "backendMs": 193.41274999999996,
+            "stopToEditorMs": 270.30000019073486,
+            "audioSeconds": 5.6615
+          },
+          {
+            "fixture": "russian",
+            "iteration": 1,
+            "text": "Что ты думаешь о React? Добавь компонент на TypeScript и проверь переключения и раскладки.",
+            "prepareMs": 1.5810409999999138,
+            "asrMs": 77.88625000000002,
+            "backendMs": 79.46808299999975,
+            "stopToEditorMs": 100,
+            "audioSeconds": 5.6615
+          },
+          {
+            "fixture": "russian",
+            "iteration": 2,
+            "text": "Что ты думаешь о React? Добавь компонент на TypeScript и проверь переключения и раскладки.",
+            "prepareMs": 0.9325840000001335,
+            "asrMs": 80.52579199999991,
+            "backendMs": 81.45895900000005,
+            "stopToEditorMs": 100,
+            "audioSeconds": 5.6615
+          },
+          {
+            "fixture": "russian",
+            "iteration": 3,
+            "text": "Что ты думаешь о React? Добавь компонент на TypeScript и проверь переключения и раскладки.",
+            "prepareMs": 2.1484999999997854,
+            "asrMs": 83.38929199999984,
+            "backendMs": 85.53887499999973,
+            "stopToEditorMs": 100,
+            "audioSeconds": 5.6615
+          },
+          {
+            "fixture": "english",
+            "iteration": 0,
+            "text": "Create a React component with TypeScript and test the keyboard layout.",
+            "prepareMs": 1.3114999999997963,
+            "asrMs": 70.02966700000025,
+            "backendMs": 71.34212499999967,
+            "stopToEditorMs": 94.30000019073486,
+            "audioSeconds": 3.9454375
+          },
+          {
+            "fixture": "english",
+            "iteration": 1,
+            "text": "Create a React component with TypeScript and test the keyboard layout.",
+            "prepareMs": 0.7207500000004075,
+            "asrMs": 67.86170799999991,
+            "backendMs": 68.58329200000026,
+            "stopToEditorMs": 83.39999961853027,
+            "audioSeconds": 3.9454375
+          },
+          {
+            "fixture": "english",
+            "iteration": 2,
+            "text": "Create a React component with TypeScript and test the keyboard layout.",
+            "prepareMs": 0.6963749999999891,
+            "asrMs": 66.37312500000007,
+            "backendMs": 67.0702080000001,
+            "stopToEditorMs": 83.40000009536743,
+            "audioSeconds": 3.9454375
+          },
+          {
+            "fixture": "english",
+            "iteration": 3,
+            "text": "Create a React component with TypeScript and test the keyboard layout.",
+            "prepareMs": 0.6768750000001091,
+            "asrMs": 69.33424999999988,
+            "backendMs": 70.01187500000015,
+            "stopToEditorMs": 83.30000019073486,
+            "audioSeconds": 3.9454375
+          }
+        ],
+        "context": [
+          64.26675,
+          0.41612499999996544,
+          0.25341600000001563,
+          0.24983300000008057,
+          0.21024999999985994,
+          0.20424999999977445,
+          0.18725000000017644,
+          0.233791999999994,
+          0.23687500000005457,
+          0.18366599999990285,
+          0.17537499999980355,
+          0.17641699999990124,
+          0.1582499999999527,
+          0.15495800000007875,
+          0.1609160000000429,
+          0.1618750000000091,
+          0.1617909999999938,
+          0.155666999999994,
+          0.15545799999995324,
+          0.222957999999835,
+          0.15599999999994907,
+          0.18083400000000438,
+          0.15470900000013899,
+          0.15924999999992906,
+          0.1503339999999298,
+          0.15141700000003766,
+          0.14679200000000492,
+          0.15062499999976353,
+          0.1475829999999405,
+          0.1539159999997537,
+          0.14808300000004238,
+          0.1518750000000182,
+          0.16354199999977936,
+          0.16037499999993088,
+          0.14383399999996982
+        ],
+        "note": "Prepared mono 16 kHz PCM → shared React editor. No microphone capture or OS text insertion. Same ASR helper for both hosts."
+      },
+      "foregroundFreshnessVerified": true
+    },
+    {
+      "backend": "rust",
+      "iteration": "asr",
+      "startupMs": 394.13412499999686,
+      "idle": [
+        {
+          "aggregateRssMiB": 206.53125,
+          "cpuPercent": 42.7,
+          "processes": [
+            {
+              "pid": 93580,
+              "ppid": 92931,
+              "rssKiB": 113936,
+              "cpuPercent": 19.2,
+              "role": "host"
+            },
+            {
+              "pid": 93582,
+              "ppid": 1,
+              "rssKiB": 33488,
+              "cpuPercent": 11.5,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93583,
+              "ppid": 1,
+              "rssKiB": 54000,
+              "cpuPercent": 9.9,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93584,
+              "ppid": 1,
+              "rssKiB": 10064,
+              "cpuPercent": 2.1,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 206.609375,
+          "cpuPercent": 16.7,
+          "processes": [
+            {
+              "pid": 93580,
+              "ppid": 92931,
+              "rssKiB": 113968,
+              "cpuPercent": 8.3,
+              "role": "host"
+            },
+            {
+              "pid": 93582,
+              "ppid": 1,
+              "rssKiB": 33488,
+              "cpuPercent": 3.8,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93583,
+              "ppid": 1,
+              "rssKiB": 54048,
+              "cpuPercent": 3.9,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93584,
+              "ppid": 1,
+              "rssKiB": 10064,
+              "cpuPercent": 0.7,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.59375,
+          "cpuPercent": 8.1,
+          "processes": [
+            {
+              "pid": 93580,
+              "ppid": 92931,
+              "rssKiB": 114000,
+              "cpuPercent": 4,
+              "role": "host"
+            },
+            {
+              "pid": 93582,
+              "ppid": 1,
+              "rssKiB": 33488,
+              "cpuPercent": 1,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93583,
+              "ppid": 1,
+              "rssKiB": 55024,
+              "cpuPercent": 3,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93584,
+              "ppid": 1,
+              "rssKiB": 10064,
+              "cpuPercent": 0.1,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.609375,
+          "cpuPercent": 3.7,
+          "processes": [
+            {
+              "pid": 93580,
+              "ppid": 92931,
+              "rssKiB": 114000,
+              "cpuPercent": 2,
+              "role": "host"
+            },
+            {
+              "pid": 93582,
+              "ppid": 1,
+              "rssKiB": 33488,
+              "cpuPercent": 0.2,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93583,
+              "ppid": 1,
+              "rssKiB": 55040,
+              "cpuPercent": 1.5,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93584,
+              "ppid": 1,
+              "rssKiB": 10064,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.609375,
+          "cpuPercent": 2.7,
+          "processes": [
+            {
+              "pid": 93580,
+              "ppid": 92931,
+              "rssKiB": 114000,
+              "cpuPercent": 1.5,
+              "role": "host"
+            },
+            {
+              "pid": 93582,
+              "ppid": 1,
+              "rssKiB": 33488,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93583,
+              "ppid": 1,
+              "rssKiB": 55040,
+              "cpuPercent": 1.2,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93584,
+              "ppid": 1,
+              "rssKiB": 10064,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 207.640625,
+          "cpuPercent": 1.8,
+          "processes": [
+            {
+              "pid": 93580,
+              "ppid": 92931,
+              "rssKiB": 114000,
+              "cpuPercent": 0.9,
+              "role": "host"
+            },
+            {
+              "pid": 93582,
+              "ppid": 1,
+              "rssKiB": 33488,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93583,
+              "ppid": 1,
+              "rssKiB": 55072,
+              "cpuPercent": 0.9,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93584,
+              "ppid": 1,
+              "rssKiB": 10064,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            }
+          ]
+        }
+      ],
+      "model": [
+        {
+          "aggregateRssMiB": 378.34375,
+          "cpuPercent": 38.5,
+          "processes": [
+            {
+              "pid": 93580,
+              "ppid": 92931,
+              "rssKiB": 131344,
+              "cpuPercent": 2.2,
+              "role": "host"
+            },
+            {
+              "pid": 93582,
+              "ppid": 1,
+              "rssKiB": 34944,
+              "cpuPercent": 0.5,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93583,
+              "ppid": 1,
+              "rssKiB": 107936,
+              "cpuPercent": 3.6,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93584,
+              "ppid": 1,
+              "rssKiB": 10064,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93623,
+              "ppid": 93580,
+              "rssKiB": 24496,
+              "cpuPercent": 0.1,
+              "role": "input"
+            },
+            {
+              "pid": 93624,
+              "ppid": 93580,
+              "rssKiB": 78640,
+              "cpuPercent": 32.1,
+              "role": "ASR"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 378.328125,
+          "cpuPercent": 13.4,
+          "processes": [
+            {
+              "pid": 93580,
+              "ppid": 92931,
+              "rssKiB": 131328,
+              "cpuPercent": 0.7,
+              "role": "host"
+            },
+            {
+              "pid": 93582,
+              "ppid": 1,
+              "rssKiB": 34944,
+              "cpuPercent": 0.1,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93583,
+              "ppid": 1,
+              "rssKiB": 107936,
+              "cpuPercent": 1.3,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93584,
+              "ppid": 1,
+              "rssKiB": 10064,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93623,
+              "ppid": 93580,
+              "rssKiB": 24496,
+              "cpuPercent": 0,
+              "role": "input"
+            },
+            {
+              "pid": 93624,
+              "ppid": 93580,
+              "rssKiB": 78640,
+              "cpuPercent": 11.3,
+              "role": "ASR"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 378.328125,
+          "cpuPercent": 4.5,
+          "processes": [
+            {
+              "pid": 93580,
+              "ppid": 92931,
+              "rssKiB": 131328,
+              "cpuPercent": 0.2,
+              "role": "host"
+            },
+            {
+              "pid": 93582,
+              "ppid": 1,
+              "rssKiB": 34944,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93583,
+              "ppid": 1,
+              "rssKiB": 107936,
+              "cpuPercent": 0.5,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93584,
+              "ppid": 1,
+              "rssKiB": 10064,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93623,
+              "ppid": 93580,
+              "rssKiB": 24496,
+              "cpuPercent": 0,
+              "role": "input"
+            },
+            {
+              "pid": 93624,
+              "ppid": 93580,
+              "rssKiB": 78640,
+              "cpuPercent": 3.8,
+              "role": "ASR"
+            }
+          ]
+        },
+        {
+          "aggregateRssMiB": 378.328125,
+          "cpuPercent": 1.5,
+          "processes": [
+            {
+              "pid": 93580,
+              "ppid": 92931,
+              "rssKiB": 131328,
+              "cpuPercent": 0,
+              "role": "host"
+            },
+            {
+              "pid": 93582,
+              "ppid": 1,
+              "rssKiB": 34944,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93583,
+              "ppid": 1,
+              "rssKiB": 107936,
+              "cpuPercent": 0.6,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93584,
+              "ppid": 1,
+              "rssKiB": 10064,
+              "cpuPercent": 0,
+              "role": "WebKit"
+            },
+            {
+              "pid": 93623,
+              "ppid": 93580,
+              "rssKiB": 24496,
+              "cpuPercent": 0,
+              "role": "input"
+            },
+            {
+              "pid": 93624,
+              "ppid": 93580,
+              "rssKiB": 78640,
+              "cpuPercent": 0.9,
+              "role": "ASR"
+            }
+          ]
+        }
+      ],
+      "result": {
+        "backend": "Tauri + Rust",
+        "context": [
+          56.305042,
+          0.207834,
+          0.1955,
+          0.16329100000000002,
+          0.199,
+          0.156875,
+          0.167083,
+          0.16433299999999998,
+          0.163375,
+          0.165167,
+          0.16175,
+          0.156541,
+          0.154625,
+          0.16075,
+          0.168542,
+          0.154042,
+          0.171416,
+          0.162708,
+          0.16699999999999998,
+          0.15225,
+          0.15225,
+          0.157333,
+          0.15187499999999998,
+          0.166375,
+          0.160666,
+          0.165125,
+          0.158166,
+          0.15729200000000002,
+          0.143583,
+          0.154708,
+          0.160875,
+          0.16825,
+          0.177584,
+          0.203125,
+          0.162375
+        ],
+        "note": "Prepared mono 16 kHz PCM → shared React editor. No microphone capture or OS text insertion. Same ASR helper for both hosts.",
+        "results": [
+          {
+            "asrMs": 86.166709,
+            "audioSeconds": 5.6615,
+            "backendMs": 170.542042,
+            "fixture": "russian",
+            "iteration": 0,
+            "prepareMs": 0.576084,
+            "stopToEditorMs": 192,
+            "text": "Что ты думаешь о React? Добавь компонент на TypeScript и проверь переключения и раскладки."
+          },
+          {
+            "asrMs": 73.144167,
+            "audioSeconds": 5.6615,
+            "backendMs": 73.780625,
+            "fixture": "russian",
+            "iteration": 1,
+            "prepareMs": 0.635917,
+            "stopToEditorMs": 98,
+            "text": "Что ты думаешь о React? Добавь компонент на TypeScript и проверь переключения и раскладки."
+          },
+          {
+            "asrMs": 76.30687499999999,
+            "audioSeconds": 5.6615,
+            "backendMs": 76.771083,
+            "fixture": "russian",
+            "iteration": 2,
+            "prepareMs": 0.463791,
+            "stopToEditorMs": 102,
+            "text": "Что ты думаешь о React? Добавь компонент на TypeScript и проверь переключения и раскладки."
+          },
+          {
+            "asrMs": 75.7665,
+            "audioSeconds": 5.6615,
+            "backendMs": 76.221416,
+            "fixture": "russian",
+            "iteration": 3,
+            "prepareMs": 0.454458,
+            "stopToEditorMs": 100,
+            "text": "Что ты думаешь о React? Добавь компонент на TypeScript и проверь переключения и раскладки."
+          },
+          {
+            "asrMs": 70.85900000000001,
+            "audioSeconds": 3.9454375,
+            "backendMs": 71.212625,
+            "fixture": "english",
+            "iteration": 0,
+            "prepareMs": 0.353041,
+            "stopToEditorMs": 79,
+            "text": "Create a React component with TypeScript and test the keyboard layout."
+          },
+          {
+            "asrMs": 69.621083,
+            "audioSeconds": 3.9454375,
+            "backendMs": 70.014625,
+            "fixture": "english",
+            "iteration": 1,
+            "prepareMs": 0.393166,
+            "stopToEditorMs": 84,
+            "text": "Create a React component with TypeScript and test the keyboard layout."
+          },
+          {
+            "asrMs": 69.20770800000001,
+            "audioSeconds": 3.9454375,
+            "backendMs": 69.571583,
+            "fixture": "english",
+            "iteration": 2,
+            "prepareMs": 0.363458,
+            "stopToEditorMs": 83,
+            "text": "Create a React component with TypeScript and test the keyboard layout."
+          },
+          {
+            "asrMs": 67.26650000000001,
+            "audioSeconds": 3.9454375,
+            "backendMs": 67.62895900000001,
+            "fixture": "english",
+            "iteration": 3,
+            "prepareMs": 0.361959,
+            "stopToEditorMs": 83,
+            "text": "Create a React component with TypeScript and test the keyboard layout."
+          }
+        ]
+      },
+      "foregroundFreshnessVerified": true
+    }
+  ]
+}

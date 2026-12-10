@@ -1,4 +1,4 @@
-# Curekey
+# Luma
 
 Local-first desktop dictation for macOS and Windows.
 
@@ -6,11 +6,11 @@ Local-first desktop dictation for macOS and Windows.
 
 The application currently provides:
 
-- a secure Electron shell with an isolated preload API;
+- a Tauri + Rust background host on macOS and an isolated Electron host on Windows;
 - tray/menu-bar operation and a global recording shortcut;
 - a configurable global shortcut for switching the active keyboard layout;
-- a focus-safe, always-on-top Siri-style voice orb that reacts to microphone level;
-- a draggable voice orb with saved custom position and left/center/right presets;
+- a focus-safe floating recording pill with working finish/cancel actions;
+- a draggable recording pill with saved position and left/center/right presets;
 - microphone capture with a live level meter;
 - conversion to mono 16 kHz PCM WAV;
 - optional local recording storage (disabled by default for new profiles);
@@ -26,6 +26,18 @@ The application currently provides:
   without the clipboard, and leaves that layout active for continued typing.
   **Settings → Exceptions** can apply the
   feature everywhere except a list, or only in explicitly selected apps.
+  The same page includes a persistent Russian/English abbreviation dictionary
+  with built-in and custom entries (case-insensitive). Hyphen-prefixed tokens
+  such as `-B`, `-W`, and `-BW` are always left untouched by automatic correction.
+  NotProton games (both `com.notproton.launcher.<id>` and
+  `com.notproton.game.<id>`) and games under Steam's `steamapps/common` folders
+  are automatically protected from layout correction and Luma's layout-switch
+  shortcuts, including modifier-only and pending-word gestures. Foreground
+  identity is rechecked before a layout action; returning to a normal app
+  resumes correction without disabling the feature globally.
+  Manual layout conversion remains available outside games. The selection-transform shortcut
+  is unassigned by default to leave Ctrl/Cmd+Shift+R available for browser reload;
+  the previous default is removed when existing settings are migrated.
 
 Audio and transcription stay on the device. The platform-specific runtime downloads
 the Parakeet model once on the first run and keeps it in its local model cache.
@@ -34,6 +46,7 @@ the Parakeet model once on the first run and keeps it in its local model cache.
 
 - Node.js 24;
 - npm;
+- stable Rust and CMake for the macOS host;
 - Xcode 16 / Swift 6 on macOS when building the FluidAudio helper;
 - Windows 11 x64 for producing and validating Windows installers.
 
@@ -80,8 +93,7 @@ npm run pack:mac
 open release
 ```
 
-Open the newly built `Curekey-<version>-macos-arm64.dmg`, drag **Cure
-Voicer** into **Applications**, launch it from Applications, and
+Open the newly built `Luma-<version>-macos-arm64.dmg`, drag **Luma** into **Applications**, launch it from Applications, and
 complete the microphone and Accessibility prompts. Do not run the unpacked app
 from the repository for everyday use: macOS permissions and update identity are
 tied to the installed application bundle.
@@ -106,8 +118,8 @@ npm run pack:mac
 ```
 
 The artifacts are written to `release/` as
-`Curekey-<version>-macos-arm64.dmg` and `.zip`. This command rebuilds the
-app icon, tray icons, both Swift helpers and the Electron production bundle.
+`Luma-<version>-macos-arm64.dmg` and `.zip`. This command rebuilds the
+app icon, tray icons, both Swift helpers and the native Tauri production bundle.
 An unsigned local build is suitable for testing on the same Mac; distribution
 without Gatekeeper warnings requires the Developer ID and notarization
 credentials described below.
@@ -148,8 +160,8 @@ keep only the current physical-key sequence in memory, do not log it, and skip
 fields that the platform reports as protected.
 
 On macOS, global hotkeys and external insertion require **System Settings →
-Privacy & Security → Accessibility** access for Curekey. Direct insertion
-uses a signed Swift helper and does not depend on the current keyboard layout.
+Privacy & Security → Accessibility** access for Luma. Direct insertion
+runs in the native Rust host, selects the required input source and has safe fallbacks.
 The layout-switch action directly selects the other Russian/English input
 source and can be assigned its own chord under **Keyboard shortcuts**.
 Modifier-only `Shift+Option` (`Shift+Alt` on Windows) is supported through the
@@ -170,7 +182,7 @@ available under **Settings → Dictation**; a manually dragged position is saved
 and restored on the next launch.
 
 Right-click the orb to open its context menu. From there you can open settings,
-hide the orb until the next dictation hotkey, or quit Curekey.
+hide the orb until the next dictation hotkey, or quit Luma.
 
 ## Architecture
 
@@ -203,3 +215,22 @@ ASR adapters:
 - macOS Apple Silicon: implemented with FluidAudio/Core ML and Parakeet TDT 0.6B V3.
 - Windows x64: implemented in an isolated Electron utility process with
   sherpa-onnx and the SHA-256-verified ONNX Parakeet INT8 model.
+
+## Native macOS host
+
+macOS builds now use Tauri + Rust. Recording, hotkeys and recognition remain
+operational while the settings window is hidden. Session-scoped cancellation
+prevents old audio or transcripts from entering the next recording.
+
+```bash
+npm run test:rust
+npm run pack:tauri:mac
+npm run test:tauri:lifecycle
+```
+
+`pack:mac` produces the app, DMG and ZIP; `pack:mac:electron` retains the fallback
+build. The native app uses the existing profile and creates a SQLite backup
+before the first migration. Windows continues to use Electron.
+
+See [architecture and verification](docs/architecture/tauri-rust.md) and
+[measurements](performance/README.md).

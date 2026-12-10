@@ -37,7 +37,7 @@ export function OnboardingPage({
         <header className="onboarding-header">
           <div className="onboarding-brand">
             <img src={logoUrl} alt="" draggable={false} />
-            <span>Curekey</span>
+            <span>Luma</span>
           </div>
           <div className="onboarding-progress" aria-label={t('onboarding.progressLabel')}>
             {[0, 1, 2, 3, 4].map((step) => (

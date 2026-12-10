@@ -1,0 +1,15 @@
+.rust-preview-notice {
+  position: fixed;
+  z-index: 10000;
+  right: 12px;
+  bottom: 8px;
+  left: 12px;
+  padding: 8px 12px;
+  border: 1px solid #7e9bc733;
+  border-radius: 12px;
+  background: #eaf3fff2;
+  color: #234264;
+  font: 11px/1.35 -apple-system, BlinkMacSystemFont, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}

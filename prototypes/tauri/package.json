@@ -1,0 +1,8 @@
+{
+  "name": "luma-rust-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "ui:build": "vite build", "build": "tauri build --bundles app" },
+  "devDependencies": { "@tauri-apps/cli": "^2" }
+}

@@ -1,3 +1,4 @@
+import { isGamingApplication } from '../../modules/keyboard-layout/game-mode'
 import type { UiohookKeyboardEvent } from 'uiohook-napi'
 import {
   findLayoutCorrection,
@@ -9,6 +10,8 @@ import {
 import type { ActiveApplicationProvider } from '../../modules/insertion/ports'
 import type { KeyboardCorrectionScope } from '../../shared/contracts'
 
+const MINUS_KEYS = new Set([12, 74])
+const SHIFT_KEYS = new Set([42, 54])
 const BACKSPACE_KEY = 14
 const SPACE_KEY = 57
 const ENTER_KEY = 28
@@ -35,10 +38,12 @@ interface PendingWordSnapshot {
 export interface KeyboardCorrectionApplicationPolicy {
   scope: KeyboardCorrectionScope
   applicationIds: readonly string[]
+  ignoredWords?: readonly string[]
 }
 
 /** Why a buffered word was left untouched. Carries no text and no app identity. */
 export type CorrectionSkipReason =
+  | 'gaming-application'
   | 'layout-unknown'
   /** The focused element could not be read at all, usually a missing permission. */
   | 'focus-unknown'
@@ -71,6 +76,7 @@ export interface KeyboardCorrectionReplacementContext {
 }
 
 export class KeyboardLayoutCorrectionService {
+  private dashPrefixedToken = false
   private strokes: PhysicalKeyStroke[] = []
   private words: BufferedWord[] = []
   private generation = 0
@@ -90,7 +96,8 @@ export class KeyboardLayoutCorrectionService {
      * Receives a reason code whenever a buffered word is deliberately left
      * alone. Reason codes only; never the typed text or the application name.
      */
-    private readonly reportSkip: (reason: CorrectionSkipReason) => void = () => undefined
+    private readonly reportSkip: (reason: CorrectionSkipReason) => void = () => undefined,
+    private readonly canModifyLayout: (processId?: number) => Promise<boolean> = async () => true
   ) {}
 
   private skipReason(
@@ -100,6 +107,7 @@ export class KeyboardLayoutCorrectionService {
     // Both still fail closed. They are reported apart because an unreadable
     // focus points at Accessibility/Automation permission, while a true secure
     // field is the feature working as intended.
+    if (isGamingApplication(context)) return 'gaming-application'
     if (context.isSecureField === undefined) return 'focus-unknown'
     if (context.isSecureField) return 'protected-field'
     if (context.processId === this.ownProcessId) return 'own-process'
@@ -117,6 +125,7 @@ export class KeyboardLayoutCorrectionService {
     this.generation += 1
     this.strokes = []
     this.words = []
+    this.dashPrefixedToken = false
     this.contextPromise = null
     this.layoutPromise = null
     this.environmentCapturedAt = 0
@@ -134,12 +143,26 @@ export class KeyboardLayoutCorrectionService {
   ): void {
     if (this.replacing) return
     if (MODIFIER_KEYS.has(event.keycode)) {
+      const preserveDash = this.dashPrefixedToken && SHIFT_KEYS.has(event.keycode)
       this.rememberPendingWord()
       this.reset(false)
+      this.dashPrefixedToken = preserveDash
       return
     }
     if (event.metaKey || event.ctrlKey || event.altKey) {
       this.reset()
+      return
+    }
+    if (MINUS_KEYS.has(event.keycode) && (!event.shiftKey || event.keycode === 74)) {
+      this.reset()
+      this.dashPrefixedToken = true
+      return
+    }
+    if (this.dashPrefixedToken) {
+      // Keep the entire flag intact, including pauses, Shift and Backspace.
+      // Navigation or a separator ends it; the next word is checked normally.
+      if (!isLetterKey(event.keycode) && event.keycode !== BACKSPACE_KEY &&
+          !(event.keycode >= 2 && event.keycode <= 13)) this.reset()
       return
     }
     if (isLetterKey(event.keycode)) {
@@ -186,6 +209,7 @@ export class KeyboardLayoutCorrectionService {
     applicationPolicy: KeyboardCorrectionApplicationPolicy = defaultApplicationPolicy
   ): Promise<boolean> {
     this.cancelScheduledCorrection()
+    const generation = this.generation
     const pending = this.currentPendingWord() ?? this.validRecentPendingWord()
     if (!pending || this.replacing) return false
     const [context, layout] = await Promise.all([
@@ -200,6 +224,12 @@ export class KeyboardLayoutCorrectionService {
     const skip = this.skipReason(context, normalizeApplicationPolicy(applicationPolicy))
     if (skip) {
       this.reportSkip(skip)
+      this.reset()
+      return false
+    }
+    const allowed = await this.canModifyLayout(context.processId)
+    if (generation !== this.generation) return false
+    if (!allowed) {
       this.reset()
       return false
     }
@@ -320,7 +350,8 @@ export class KeyboardLayoutCorrectionService {
     const corrections = bufferedWords.map((word) => {
       const correction = findLayoutCorrection(word.strokes, layout, {
         allowSingleLetter: word.separator.length > 0,
-        previousLayout
+        previousLayout,
+        ignoredWords: applicationPolicy.ignoredWords
       })
       previousLayout = correction ? otherLayout : layout
       return correction
@@ -346,6 +377,12 @@ export class KeyboardLayoutCorrectionService {
       }
       return
     }
+    const allowed = await this.canModifyLayout(context.processId)
+    if (generation !== this.generation) return
+    if (!allowed) {
+      this.reset()
+      return
+    }
     this.replacing = true
     try {
       await this.input.replaceRecentText(characterCount, replacement, {
@@ -368,6 +405,7 @@ function normalizeApplicationPolicy(
 ): KeyboardCorrectionApplicationPolicy {
   return {
     scope: policy.scope,
+    ignoredWords: policy.ignoredWords,
     applicationIds: policy.applicationIds
       .map((value) => value.trim().toLocaleLowerCase())
       .filter(Boolean)

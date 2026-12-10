@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { parseMacContext } from '../src/main/services/mac-application-context'
 
 describe('macOS application context parsing', () => {
+  it('keeps bundle and native process paths for NotProton game detection', () => {
+    const context = parseMacContext(JSON.stringify({
+      applicationId: 'com.notproton.game.2124490',
+      processId: 501,
+      bundlePath: '/Games/Game.app',
+      executablePath: '/Library/Application Support/notproton/runners/wine64-preloader',
+      isSecureField: false
+    }))
+    expect(context.executablePath).toBe('/Games/Game.app')
+    expect(context.processExecutablePath).toBe('/Library/Application Support/notproton/runners/wine64-preloader')
+  })
+
   it('accepts the keyboard-context response, which omits the window title', () => {
     // Verbatim shape emitted by `cure-voicer-input keyboard-context`. Swift's
     // JSONEncoder drops nil optionals, so no `windowTitle` key is present.

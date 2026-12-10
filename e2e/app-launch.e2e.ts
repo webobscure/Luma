@@ -1,5 +1,5 @@
 import { _electron as electron, expect, test } from '@playwright/test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import os from 'node:os'
 import path from 'node:path'
@@ -28,8 +28,8 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     const overlay = application.windows().find((candidate) => candidate.url().includes('/overlay.html'))
     if (!page) throw new Error('Settings window was not created')
     if (!overlay) throw new Error('Overlay window was not created')
-    await expect(page).toHaveTitle('Curekey')
-    await expect(overlay).toHaveTitle('Curekey')
+    await expect(page).toHaveTitle('Luma')
+    await expect(overlay).toHaveTitle('Luma')
     await expect(overlay.locator('.cancel-action')).toHaveAttribute(
       'aria-label',
       'Отменить диктовку'
@@ -49,7 +49,7 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     })
     await expect(page.locator('.sidebar-brand img')).toHaveAttribute(
       'src',
-      /cure-voicer-keycap-c-logo-v3/
+      /luma-liquid-glass-icon/
     )
     const security = await page.evaluate(() => ({
       requireType: typeof Reflect.get(window, 'require'),
@@ -66,7 +66,7 @@ test('launches hardened settings UI and exposes only the typed preload surface',
 
     await expect(page.locator('#onboarding')).toBeVisible()
     await page.locator('#onboarding').getByRole('button', { name: 'Продолжить' }).click()
-    await expect(page.getByRole('heading', { name: 'Как вы будете использовать Curekey?' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Как вы будете использовать Luma?' })).toBeVisible()
     const keyboardOnly = page.locator('#onboarding').getByRole('radio', { name: /Только клавиатура/u })
     await keyboardOnly.click()
     await expect(keyboardOnly).toHaveAttribute('aria-checked', 'true')
@@ -158,7 +158,10 @@ test('launches hardened settings UI and exposes only the typed preload surface',
       .locator('#hotkeysReactRoot .command-setting-card')
       .filter({ hasText: 'Switch keyboard layout' })
       .locator('.shortcut-capture')
-    await layoutShortcut.click()
+    // DOM click deliberately does not focus a button: this reproduces macOS
+    // WebKit's mouse behavior and must still start shortcut capture.
+    await layoutShortcut.evaluate((element) => { (element as HTMLButtonElement).blur(); (element as HTMLButtonElement).click() })
+    await expect(layoutShortcut).toBeFocused()
     await expect(layoutShortcut).toContainText('Press shortcut…')
     await layoutShortcut.press('Alt+Space')
     await expect(layoutShortcut).toHaveAttribute('data-accelerator', 'Alt+Space')
@@ -188,19 +191,33 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     await page.getByRole('button', { name: 'Integrations' }).click()
     await expect(page.locator('#integrationsReactRoot').getByText('Do not insert').first()).toBeVisible()
     await page.getByRole('button', { name: 'Exceptions' }).click()
+    const abbreviationInput = page.getByRole('textbox', { name: 'Russian and English abbreviations' })
+    await abbreviationInput.fill('ЖБЦ ZBC zbc')
+    await abbreviationInput.press('Enter')
+    await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then(
+      (info) => info.preferences.keyboardCorrectionIgnoredWords
+    ))).toEqual(['ЖБЦ', 'ZBC'])
+    await page.getByRole('button', { name: 'Templates' }).click()
+    await page.getByRole('button', { name: 'Exceptions' }).click()
+    await expect(page.locator('#exceptionsReactRoot').getByText('ЖБЦ', { exact: true })).toBeVisible()
+    await page.screenshot({ path: 'test-results/luma-liquid-glass-settings.png' })
+    await page.getByRole('button', { name: 'Remove ZBC', exact: true }).click()
+    await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then(
+      (info) => info.preferences.keyboardCorrectionIgnoredWords
+    ))).toEqual(['ЖБЦ'])
     const onlyListed = page.locator('#exceptionsReactRoot').getByRole('radio', { name: /Only in the list/u })
     await onlyListed.click()
     await expect(onlyListed).toHaveAttribute('aria-checked', 'true')
-    const applicationInput = page.locator('#exceptionsReactRoot').getByPlaceholder('Application name, bundle ID, or path')
-    await applicationInput.fill('Codex')
+    const applicationInput = page.locator('#exceptionsReactRoot').getByPlaceholder('Search installed applications')
+    await applicationInput.fill('LumaDictionaryTest.app')
     await applicationInput.press('Enter')
-    await expect(page.locator('#exceptionsReactRoot').getByText('Codex', { exact: true })).toBeVisible()
+    await expect(page.locator('#exceptionsReactRoot').getByText('LumaDictionaryTest.app', { exact: true })).toBeVisible()
     await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then(
       (info) => ({
         scope: info.preferences.keyboardCorrectionScope,
         applications: info.preferences.keyboardCorrectionApplicationIds
       })
-    ))).toEqual({ scope: 'only', applications: ['Codex'] })
+    ))).toEqual({ scope: 'only', applications: ['LumaDictionaryTest.app'] })
     await page.getByRole('button', { name: 'Templates' }).click()
     await expect(page.locator('#templatesReactRoot').getByPlaceholder('Name')).toBeVisible()
     await page.getByRole('button', { name: 'Clipboard and data' }).click()
@@ -223,13 +240,56 @@ test('launches hardened settings UI and exposes only the typed preload surface',
     await page.locator('#onboarding').getByRole('button', { name: 'Continue' }).click()
     await page.locator('#onboarding').getByRole('button', { name: 'Continue' }).click()
     await page.locator('#onboarding').getByRole('button', { name: 'Continue' }).click()
-    const settingsClosed = page.waitForEvent('close')
-    await page.locator('#onboarding').getByRole('button', { name: 'Start using Curekey' }).click()
-    await settingsClosed
+    await page.locator('#onboarding').getByRole('button', { name: 'Start using Luma' }).click()
+    await expect.poll(()=>application.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/index.html'))?.isVisible())).toBe(false)
     await expect.poll(() => readOnboardingCompletion(userData)).toBe(true)
   } finally {
     await application.evaluate(({ app }) => app.exit(0)).catch(() => undefined)
     await application.close().catch(() => undefined)
+    await rm(userData, { recursive: true, force: true })
+  }
+})
+
+test('keeps existing settings after rebranding and releases the former hard reload shortcut', async () => {
+  const userData = await mkdtemp(path.join(os.tmpdir(), 'luma-upgrade-e2e-'))
+  await writeFile(path.join(userData, 'settings.json'), JSON.stringify({
+    preferences: {
+      productMode: 'dictation',
+      activationMode: 'toggle',
+      onboardingCompleted: true,
+      locale: 'en',
+      shortcutDefaultsVersion: 2,
+      shortcutBindings: { 'selection.transform': 'CommandOrControl+Shift+R' },
+      keyboardCorrectionIgnoredWords: ['ЖБЦ', 'ZBC']
+    }
+  }))
+  try {
+    for (let launch = 0; launch < 2; launch += 1) {
+      const application = await electron.launch({
+        args: ['.'],
+        env: { ...process.env, CURE_VOICER_E2E: '1', CURE_VOICER_SMOKE_USER_DATA: userData }
+      })
+      try {
+        await application.firstWindow()
+        await expect.poll(() => application.windows().some((window) => window.url().includes('/index.html'))).toBe(true)
+        const page = application.windows().find((window) => window.url().includes('/index.html'))!
+        await expect(page).toHaveTitle('Luma')
+        await expect.poll(() => page.evaluate(() => window.cureVoicer?.getAppInfo().then((info) => ({
+          words: info.preferences.keyboardCorrectionIgnoredWords,
+          transform: info.preferences.shortcutBindings['selection.transform'],
+          version: info.preferences.shortcutDefaultsVersion
+        })))).toEqual({ words: ['ЖБЦ', 'ZBC'], transform: '', version: 3 })
+        expect(await application.evaluate(({ app, globalShortcut }) => ({
+          name: app.getName(),
+          userData: app.getPath('userData'),
+          interceptsReload: globalShortcut.isRegistered('Control+Shift+R')
+        }))).toEqual({ name: 'Luma', userData, interceptsReload: false })
+      } finally {
+        await application.evaluate(({ app }) => app.exit(0)).catch(() => undefined)
+        await application.close().catch(() => undefined)
+      }
+    }
+  } finally {
     await rm(userData, { recursive: true, force: true })
   }
 })
