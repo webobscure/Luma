@@ -1,6 +1,6 @@
 {
   "name": "cure-voicer",
-  "version": "0.2.0-beta.3",
+  "version": "0.2.0-beta.4",
   "private": true,
   "author": "Luma Contributors",
   "description": "Private, local-first desktop dictation for macOS and Windows.",
